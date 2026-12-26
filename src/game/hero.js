@@ -11,11 +11,13 @@ export class Hero {
   constructor(game, id, model, pup) {
     Object.assign(this, { game, id, model, pup, cfg: CONFIG.heroes[id], pupName: Object.values(CONFIG.pups).find(p => p.helps === id).name });
     this.pos = new V(); this.vel = new V(); this.group = model.group; this.color = this.cfg.color; this.view = { x: .5, y: .5, visible: true };
+    if (id === 'yuki') { model.pupSeat.position.y -= .15; model.pupSeat.position.z += .3; model.pupSeat.scale.setScalar(.8); model.saddle.position.y += .15; }   // seen from behind, Shuki must not hide her
     game.rig.add(this.group); model.saddle.add(model.rider); model.pupSeat.add(pup.group);
     this.st = { time: 0, vx: 0, vy: 0, boost: 0, firing: false, karate: -1, karateStage: 'leap', special: -1, specialStage: 'charge', hurt: 0, bubble: false, cheer: false, mode: 'fly', night: 0 };
     this.pst = { time: 0, mode: 'ride', thrust: 0, night: 0 };
     this.shield = game.fx.shield(this.group, 2.5);
     this.trail = game.fx.ribbon(model.anchors.tail, { style: id === 'yuki' ? 'rainbow' : 'fire', width: id === 'yuki' ? .55 : .4, length: 26 });
+    this.kickTrail = game.fx.ribbon(model.rider, { style: id === 'yuki' ? 'rainbow' : 'fire', width: 1.6, length: 34 }); this.kickTrail.setActive(false);
     this.jets = [pup.anchors.jetL, pup.anchors.jetR].map(a => game.fx.jet(a, { color: id === 'yuki' ? '#5fc8ff' : '#ff9a3a', size: .3 }));
     this.home = new V(id === 'yuki' ? -4 : 4, 0, 0); this.reset(3);
   }
@@ -37,6 +39,8 @@ export class Hero {
     const k = this.bubbleT > 0 || this.out ? .35 : 1, ax = inp.x * 16.5 * k, ay = inp.y * 12.5 * k;
     this.vel.x = damp(this.vel.x, ax, 9, dt); this.vel.y = damp(this.vel.y, ay, 9, dt);
     this.pos.x = clamp(this.pos.x + this.vel.x * dt, -BOUNDS.x, BOUNDS.x); this.pos.y = clamp(this.pos.y + this.vel.y * dt, BOUNDS.bottom, BOUNDS.top);
+    // The two never fly inside each other: when they get close they slide softly apart, and the computer's hero gives way to the player's
+    const o = g.partner(this); if (g.playing && o && !o.out && (g.mode === 'coop' || !this.human)) { const dx = this.pos.x - o.pos.x, gap = 3.8 - Math.hypot(dx, this.pos.y - o.pos.y); if (gap > 0) this.pos.x = clamp(this.pos.x + (Math.sign(dx) || Math.sign(this.home.x)) * gap * 14 * dt, -BOUNDS.x, BOUNDS.x); }
     // After the last boss the heroes line up for the picture: seen from the front, Yuki on the left and Preston on the right
     if (g.screen === 'win') {
       const x = -this.home.x * Math.min(1.08, (g.engine.camera?.aspect ?? 1.8) * .6), y = .1 + Math.min(1, Math.abs(x - this.pos.x) / 5) * (this.id === 'yuki' ? 2.4 : -1.6), px = this.pos.x, py = this.pos.y;
@@ -44,11 +48,13 @@ export class Hero {
       const r = this.model.rider, up = this.model.sculpt?.tall ?? 0, u = clamp((g.camT - 1.2) / .9), e = ease.inOut(u), big = 1 + .5 * e; s.podium = up > 0 && u > .25; r.position.set(0, up * big * e + Math.sin(u * Math.PI) * .7, 0); r.rotation.set(0, e * Math.sign(this.pos.x) * -.75, 0); r.scale.setScalar(big);
       this.pos.x = damp(this.pos.x, x, 2.6, dt); this.pos.y = damp(this.pos.y, y, 3, dt); if (dt > 0) this.vel.set((this.pos.x - px) / dt, (this.pos.y - py) / dt, 0);
     }
+    // In the menus the riders stand up too, or the heads of unicorn and dragon hide what is picked on the dress-up page
+    if (g.screen === 'lobby' && this.model.sculpt?.tall) { const r = this.model.rider, big = 1.2; s.podium = true; r.position.set(0, this.model.sculpt.tall * big, 0); r.rotation.set(0, Math.sign(this.pos.x) * -.75, 0); r.scale.setScalar(big); }
     s.time = g.time; s.vx = damp(s.vx, this.vel.x / 16.5, 10, dt); s.vy = damp(s.vy, this.vel.y / 12.5, 10, dt); s.night = g.world.night; s.boost = damp(s.boost, g.boost, 4, dt);
     this.safe = Math.max(0, this.safe - dt); this.hurtT = Math.max(0, this.hurtT - dt * 2.2); s.hurt = this.hurtT; this.kickCool -= dt; this.fireT -= dt;
     const bob = Math.sin(g.time * 2.1 + (this.id === 'yuki' ? 0 : 2)) * .13;
     this.group.position.set(this.pos.x, this.pos.y + bob, this.out ? damp(this.group.position.z, 4, 2, dt) : damp(this.group.position.z, 0, 4, dt));
-    this.facing = damp(this.facing ?? 0, Math.sign(this.pos.x) * (g.screen === 'win' ? 1.1 : g.screen === 'lobby' ? .8 : 0), 2.2, dt); this.group.rotation.set(s.vy * .32, -s.vx * .3 + this.facing, -s.vx * .55, 'YXZ');
+    this.facing = damp(this.facing ?? 0, Math.sign(this.pos.x) * (g.screen === 'win' || g.screen === 'lobby' ? 1.1 : 0), 2.2, dt); this.group.rotation.set(s.vy * .32, -s.vx * .3 + this.facing, -s.vx * .55, 'YXZ');
     this.group.visible = !(this.safe > .35 && !this.sp && !this.kick && this.bubbleT <= 0 && g.playing && Math.sin(g.time * 34) > .55 && this.safe < 1.6);
 
     if (this.out) this.stayOut(dt);
@@ -60,7 +66,7 @@ export class Hero {
       this.pupCharge = clamp(this.pupCharge + dt / 15); if (this.lesson && inp[this.lesson]) g.learned(this);
     } else s.firing = false;
     this.prev = { ...inp };
-    if (this.kick) this.updateKick(dt); if (this.sp) this.updateSpecial(dt); if (this.run) this.updatePup(dt);
+    this.kickTrail.setActive(!!this.kick); if (this.kick) this.updateKick(dt); if (this.sp) this.updateSpecial(dt); if (this.run) this.updatePup(dt);
     this.model.update(dt, s); this.pst.time = g.time; this.pst.night = s.night; if (!this.run) this.pst.mode = s.cheer ? 'happy' : 'ride'; if (g.screen === 'win' && !this.run && g.camT > 1.6) this.pupParty(dt); this.pup.update(dt, this.pst);
   }
   // After winning the corgi flies happy circles around its hero
@@ -114,7 +120,7 @@ export class Hero {
     const g = this.game, p = this.model.rider.position; k.n++;
     g.fx.shock(p, 4 + k.n, this.color); g.fx.burst('star', p, { count: 14, speed: 12, color: this.color }); g.clearShots(p, 5, this);
     if (k.target && !k.target.dead) {
-      k.hit.add(k.target); g.fx.pop(_a.copy(p).add(_b.set(0, 2, 0)), WORDS[this.id][Math.floor(Math.random() * WORDS[this.id].length)], this.color);
+      k.hit.add(k.target); g.fx.pop(_a.copy(p).add(_b.set(0, 6.5, 0)), WORDS[this.id][Math.floor(Math.random() * WORDS[this.id].length)], this.color);
       k.target.damage(6 + k.n * 2, this, 'karate'); g.audio.play(k.n > 1 ? 'punch' : 'kick'); g.shake(.3 + k.n * .06); g.freeze(.03); g.rumble(this, .8, .4, 140); this.gain(.02);
     } else for (const f of g.foes.list) if (!f.dead && Math.min(f.pos.distanceTo(p), f.pos.distanceTo(this.pos)) < 8) f.damage(8, this, 'karate');
   }

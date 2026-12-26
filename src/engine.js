@@ -46,7 +46,12 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
   await renderer.init();
   const webgpu = !!renderer.backend.isWebGPUBackend;
 
-  const scene = new THREE.Scene();
+  const scene = new THREE.Scene(); scene.matrixWorldAutoUpdate = false;      // render() places everything once per picture; three.js would do it again for every pass
+  // three.js uploads every changed value of an object by itself, ten to fifteen small writes each. One write per object is much cheaper.
+  const B = renderer.backend, put = B.updateBinding; B.updateBinding = function (b) {
+    if (b.isNodeUniformsGroup) { let P = b; while (!Object.hasOwn(P, 'addUniformUpdateRange')) P = Object.getPrototypeOf(P); P.addUniformUpdateRange = () => {}; b.clearUpdateRanges(); delete B.updateBinding; }
+    return put.call(this, b);
+  };
   // Two views: solo uses the first one full screen; split screen gives each hero one.
   const newCamera = () => new THREE.PerspectiveCamera(60, 16 / 9, .3, 1600);
   const views = [{ camera: newCamera(), canvas, target: renderer.getCanvasTarget?.() }, { camera: newCamera(), canvas: null, target: null }];
@@ -151,7 +156,7 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
     if (webgpu) renderer.setCanvasTarget(views[0].target); api.onresize?.(w, h);
   }
   function setSplit(on) {
-    if (on === split) return; split = on;
+    if (on === split) return; split = on; if (on && autoOn) size = Math.max(size, fit);
     if (on && !views[1].canvas) { const c = views[1].canvas = document.createElement('canvas'); canvas.after(c); if (webgpu) views[1].target = new THREE.CanvasTarget(c); else copy = c.getContext('2d'); }
     build(name); resize(w || innerWidth, h || innerHeight);
   }
@@ -169,23 +174,28 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
 
   // Automatic quality. The picture size follows the speed within about a second, in small steps that need no new shaders,
   // so a computer that is busy with something else for a while just gets a softer picture. A whole tier only goes when the
-  // smallest picture is still too slow, because that means building new shaders. Nothing is ever raised a tier in flight.
-  let acc = 0, n = 0, autoOn = auto, settle = 0, slow = 0, late = 0, calm = 0, wait = 5000, grown = Infinity, first = 0, rest = 0;
-  function setSize(i) { size = i; resize(w, h); settle = 350; acc = n = late = calm = 0; }
+  // smallest picture is still clearly too slow, because that means building new shaders. Nothing is ever raised a tier in flight.
+  // The aim is every frame in time: some frames shown twice (50 to 56 a second) already make the picture smaller. A 50 Hz television is steady at 20 ms and counts as fluent.
+  let acc = 0, n = 0, missed = 0, autoOn = auto, settle = 0, slow = 0, late = 0, calm = 0, wait = 5000, grown = Infinity, first = 0, stuck = 0, soft = 0, mute = 0;
+  let fit = 0;                                                 // the picture size that split screen needed last time
+  function setSize(i) { size = i; resize(w, h); settle = 350; acc = n = missed = late = calm = 0; if (split) fit = i; }
   function govern(ms) {
-    if (!autoOn || document.hidden || !ms) return; if (settle > 0) { settle -= Math.min(ms, 250); return; } grown += ms; if ((rest -= ms) > 0) return;
-    if (ms > 250) { if (++slow < 3) return; } else slow = 0; acc += Math.min(ms, 1000); n++; if (acc < 500) return;
-    const avg = acc / n; acc = n = 0;
-    if (avg > 21) {
-      calm = 0; if (++late < 2 && avg < 30) return; const i = ORDER.indexOf(name); first ||= avg;
+    if (!autoOn || document.hidden || !ms) return; if (settle > 0) { settle -= Math.min(ms, 250); return; } grown += ms; mute -= ms;
+    if (ms > 250) { if (++slow < 3) return; } else slow = 0; acc += Math.min(ms, 1000); n++; if (ms > 24) missed++; if (acc < 500) return;
+    const avg = acc / n, some = avg > 17.8 && missed > 1 && mute <= 0; acc = n = missed = 0;
+    if (stuck && avg > 21 && avg < stuck * 1.15) return; stuck = 0;
+    if (avg > 21 || some) {
+      calm = 0; if ((late += avg > 30 ? 4 : avg > 21 ? 2 : 1) < 4) return; const i = ORDER.indexOf(name); late = 0;
       if (grown < 6000) { wait = Math.min(wait * 2, 80000); grown = Infinity; }          // the bigger picture was too much: wait longer before the next try
+      if (avg > 21) first ||= avg; else soft ||= avg;
       if (size < SIZES.length - 1) setSize(Math.min(SIZES.length - 1, size + (avg > 32 ? 2 : 1)));
+      else if (avg < 21) { if (avg > soft * .97) { mute = 90000; setSize(0); } soft = 0; }           // a smaller picture did not help, so give it back
       else if (i > 0) { size = 1; setQuality(ORDER[i - 1]); }
-      else if (avg > first * .93) { size = 0; rest = 180000; first = 0; setQuality('high'); resize(w, h); }     // nothing helped, so the drawing is not what is slow (a browser saving power, for example)
-    } else { late = 0; if (avg < 18.5 && size && (calm += 500) > wait) { setSize(size - 1); grown = 0; } if (!size && avg < 18.5) first = 0; }
+      else if (avg > first * .93) { size = 0; stuck = avg; first = 0; setQuality('high'); resize(w, h); }     // nothing helped, so the drawing is not what is slow (a browser saving power, for example)
+    } else { late = Math.max(0, late - 1); if (size && (calm += 500) > wait) { setSize(size - 1); grown = 0; } if (!size) first = soft = 0; }
   }
   function setQuality(q) {
-    if (q === 'auto') { autoOn = true; first = rest = acc = n = calm = late = size = 0; wait = 5000; q = 'high'; } else if (!autoOn) size = 0;
+    if (q === 'auto') { autoOn = true; first = stuck = soft = mute = acc = n = calm = late = size = 0; wait = 5000; q = 'high'; } else if (!autoOn) size = 0;
     if (q !== name) { build(q); api.onquality?.(q); } resize(w, h);
   }
 
@@ -198,12 +208,11 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
     get auto() { return autoOn; }, set auto(v) { autoOn = v; },
     // dt: game seconds (for time), real: wall-clock milliseconds since the last frame (for quality control)
     render(dt, real = 16) {
-      t += dt; G.time.value = t; blurScale.value = clamp(.34 * (1 / 60) / Math.max(dt, 1 / 240), 0, 2);
+      govern(real); scene.updateMatrixWorld(); t += dt; G.time.value = t; blurScale.value = clamp(.34 * (1 / 60) / Math.max(dt, 1 / 240), 0, 2);
       tick++; sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true;
       if (!split) views[0].pipeline.render();
       else if (webgpu) { for (const v of views) { renderer.setCanvasTarget(v.target); v.pipeline.render(); } renderer.setCanvasTarget(views[0].target); }
       else { views[0].pipeline.render(); copy.drawImage(canvas, 0, 0, views[1].canvas.width, views[1].canvas.height); views[1].pipeline.render(); }
-      govern(real);
     },
   };
   build(quality);

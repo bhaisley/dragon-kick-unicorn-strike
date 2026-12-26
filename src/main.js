@@ -22,7 +22,7 @@ const $ = s => document.querySelector(s), Q = new URLSearchParams(location.searc
 const settings = { quality: 'auto', autoYuki: true, autoPreston: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
 const nextFrame = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 60); });
 // Finished 3D models of the riders, with the colours they were painted in. Without the file the rider built in code flies.
-const SCULPTS = { preston: ['assets/models/preston.glb?v=2273c097', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], yuki: ['assets/models/yuki.glb?v=95103640', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], pupBlue: ['assets/models/shuki.glb?v=bbb11834'] };
+const SCULPTS = { preston: ['assets/models/preston.glb?v=2273c097', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], yuki: ['assets/models/yuki.glb?v=95103640', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], pupBlue: ['assets/models/shuki.glb?v=77a12f60'], pupRed: ['assets/models/taco.glb?v=e2298539'] };
 const errors = window.ERRORS = [];
 addEventListener('error', e => errors.push(String(e.message))); addEventListener('unhandledrejection', e => errors.push(String(e.reason?.stack ?? e.reason)));
 
@@ -86,7 +86,7 @@ async function boot() {
   const touchUI = () => { if (input.touch !== null) return; input.touch = undefined; input.lastDevice = 'touch'; input.thumbs = true; ui.touch(s => { if (s.x || s.y || s.blast || s.karate || s.special || s.pup) { input.lastDevice = 'touch'; input.thumbs = true; } input.touch = s; if (s.pause) pause(); }); };
   if (matchMedia('(hover: none) and (pointer: coarse)').matches) touchUI(); else addEventListener('touchstart', touchUI, { once: true, passive: true });
    input.onpad = () => { if (game.screen === 'play' && !paused && input.pads.length < (boot.pads ?? 0)) pause(); boot.pads = input.pads.length; devices(); };
-  const fit = () => engine.resize(innerWidth, innerHeight); addEventListener('resize', fit); fit();
+  const fit = () => engine.resize(innerWidth, innerHeight); engine.onresize = () => { idle = 0; }; addEventListener('resize', fit); fit();
   try { await document.fonts.load('400 40px "Dela Gothic One"', 'POW!'); } catch { /* drawn in another font */ } fx.prepareWords(engine.renderer, COMIC);
   // Draw every robot, boss and effect once behind the loading screen, so nothing stutters the first time it shows up
   world.setMission('day', 1); world.setTime(.45); await step(.76, () => game.warm(true)); game.update(1 / 60); let hide = showAll(engine.scene); await step(.8, () => engine.render(1 / 60, 16)); hide();
@@ -110,11 +110,13 @@ function menus() {
     audio.unlock(); hello(); if (m === 'pause') { if (paused) callbacks.onResume(); else ui.press(); } else if (m === 'press') ui.press(); else if (m === 'back' || m === 'esc') ui.back(); else if (m === 'swap') callbacks.onSwap(); else ui.nav(m);
   }
 }
+let idle = 0;
 const frame = window.FRAME = (sec, ms = sec * 1000) => {
   const dt = Math.min(sec, 1 / 20); input.poll(); menus();
   if (input.padsBlocked && !told && input.touch === null) { told = true; const d = document.createElement('div'); d.textContent = 'Controllers are blocked on this page. The keyboard works.'; d.style.cssText = 'position:absolute;left:0;right:0;bottom:8px;text-align:center;font:700 16px system-ui;text-shadow:0 1px 3px #000;pointer-events:none;z-index:20'; $('#ui').append(d); setTimeout(() => d.remove(), 12000); }
   const t = paused ? 0 : game.update(dt); if (game.screen === 'over' && shown === 'none' && (game.overT -= dt) <= 0) { show('gameover'); ui.gameover({ score: game.score, continues: game.continues }); }
   if (game.screen === 'win' && shown === 'none' && (game.resultT -= dt) <= 0) { show('results'); ui.results(game.result); }
+  if (!paused) idle = 0; else if (++idle > 90 && idle % 15) return;      // the pause picture stands still: leave the computer to other programs
   engine.render(t, shown === 'none' || navigator.userActivation?.hasBeenActive !== false ? ms : 0);
 };
 boot().catch(e => { console.error(e); const f = $('#fail'); f.hidden = false; f.querySelector('pre').textContent = String(e?.message ?? e); $('#ui').hidden = true; });

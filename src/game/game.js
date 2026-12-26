@@ -181,7 +181,7 @@ export class Game {
   effects(dt) { const p = this.engine.post; this.flashV = damp(this.flashV, 0, 7, dt); p.flash.value = this.flashV < .004 ? 0 : this.flashV; this.trauma = Math.max(0, this.trauma - dt * 1.6); this.rumbleSoft = damp(this.rumbleSoft, 0, 8, dt); if (this.fill) this.fill.value = damp(this.fill.value, this.screen === 'win' ? .5 : this.screen === 'lobby' ? .34 : .16, 3, dt); }
   // A red striped danger zone shows where a boss is about to strike. It fills up until the hit.
   markLane(p, k) { const on = !!p && k > 0; if (!this.lane) { if (!on) return; this.lane = this.fx.warnLane(); } if (on) _c.set(p.x, p.y, 0); this.lane.set(on, _c, k, 4.4); }
-  reticles() { this.both.forEach((h, i) => this.fx.target(h.human && !h.out ? this.pickTarget(h)?.pos ?? null : null, h.color, i)); }
+  reticles() { this.both.forEach((h, i) => this.fx.target(h.human && !h.out && !h.kick ? this.pickTarget(h)?.pos ?? null : null, h.color, i)); }
 
   camera(dt) {
     this.camT += dt; const two = this.engine.split, t = this.time, sh = this.settings.calm ? .3 : 1, tr = (this.trauma ** 2 + this.rumbleSoft * .5) * sh;
@@ -191,7 +191,7 @@ export class Game {
       else if (this.screen === 'win') { const e = ease.inOut(clamp(this.camT / 2.4)), a = lerp(Math.PI, Math.sin(t * .3) * .16, e), d = lerp(13, 8.8, e); P.set(Math.sin(a) * d, lerp(4.2, 1.7, e), -Math.cos(a) * d); L.set(0, lerp(.8, .3, e), 0); fov = lerp(60, view.camera.aspect < 1.2 ? 70 : 48, e); rate = 9; }   // swings round to the front, where both heroes line up beside the results
       else {
         if (two) { P.set(h.pos.x * .78, h.pos.y * .66 + 4.2, 12.6); L.set(h.pos.x * .7 + h.st.vx * 1.5, h.pos.y * .54 + .6, -34); fov = 64; } else { P.set(h.pos.x * .6, h.pos.y * .62 + 4.2, 13); L.set(h.pos.x * .56 + h.st.vx * 2, h.pos.y * .52 + .6, -34); fov = 60; }
-        const u = clamp(this.camT / 3.4); if (u < 1) { const e = ease.inOut(u), a = (1 - e) * 2.6 * (i ? -1 : 1); _c.set(Math.sin(a) * 12 + P.x, P.y + (1 - e) * 1.4, Math.cos(a) * P.z); P.copy(_c); L.lerp(h.pos, (1 - e)); rate = 30; }
+        const u = clamp(this.camT / 3.4); if (u < 1) { const e = ease.inOut(u), a = (1 - e) * 2.6 * (i ? -1 : 1); _c.set(Math.sin(a) * 12 + P.x, P.y + (1 - e) * 1.4, Math.cos(a) * P.z); P.copy(_c); L.lerp(h.pos, 1 - e ** 5); rate = 30; }
         fov += this.boost * 13 + (h.sp?.stage === 'release' ? 5 : 0);
       }
       const k = 1 - Math.exp(-rate * dt); c.pos.lerp(P, this.camT < dt * 2 ? 1 : k); c.look.lerp(L, this.camT < dt * 2 ? 1 : k); c.fov = damp(c.fov, fov, 5, dt); c.roll = damp(c.roll, this.screen === 'play' ? -h.st.vx * .055 : 0, 5, dt);

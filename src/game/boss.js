@@ -3,6 +3,7 @@ import * as THREE from '../../vendor/three.js';
 import { CONFIG } from '../config.js';
 import { clamp, lerp, damp, ease, TAU } from '../lib/util.js';
 import { createMegaMech, createSerpent } from '../enemies/bosses.js';
+import { sleeper } from '../lib/sleeper.js';
 
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V();
 const CYCLES = { mech: ['fire', 'missiles', 'punch', 'laser'], serpent: ['fire', 'punch', 'missiles', 'laser'] };
@@ -12,7 +13,7 @@ const TIMES = { intro: 4.6, idle: 1.3, aim: 1, fire: 2.6, missiles: 2.2, punch: 
 
 export class Boss {
   constructor(game, kind) {
-    this.game = game; this.kind = kind; this.m = kind === 'mech' ? createMegaMech() : createSerpent(); this.scale = kind === 'mech' ? 2.2 : 1.6; this.m.group.scale.setScalar(this.scale); this.m.group.visible = false; game.rig.add(this.m.group);
+    this.game = game; this.kind = kind; this.m = kind === 'mech' ? createMegaMech() : createSerpent(); this.scale = kind === 'mech' ? 2.2 : 1.6; this.m.group.scale.setScalar(this.scale); sleeper(this.m.group).visible = false; game.rig.add(this.m.group);
     this.name = CONFIG.bosses[kind]; this.pos = new V(); this.target = new V(); this.laserFrom = new V(); this.laserTo = new V(); this.on = false; this.vel = new V();
     this.s = { time: 0, action: 'idle', k: 0, target: this.target, hurt: 0, hp: 1, broken: {}, night: 0, path: (u, o) => { this.body(this.travel - u * 58 * this.scale, o); o.z -= u * 14; return o; } };
     this.parts = this.m.parts.map(p => ({ ...p, r: p.radius * this.scale, pos: new V(), vel: this.vel, dead: false, boss: this, damage: (n, by, how) => this.damage(this.parts.find(q => q.name === p.name), n, by, how), trip: by => this.trip(by), get kickPos() { return this.pos; } }));

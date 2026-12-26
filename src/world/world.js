@@ -1,6 +1,7 @@
 // The world: sky, light, fog, and an endless canyon built in chunks around the players.
 import * as THREE from '../../vendor/three.js';
 import { loadHDRI } from '../engine.js';
+import { sleeper } from '../lib/sleeper.js';
 import { G, assetURL } from '../lib/materials.js';
 import { clamp, damp, lerp, rng } from '../lib/util.js';
 import { Path } from './path.js';
@@ -36,7 +37,7 @@ export async function createWorld({ engine, rail, skySize = 2048 }) {
     const spray = new Puffs(sMat, 70), group = new THREE.Group();
     const slot = { k: null, group, terrain: new TerrainChunk(tMat), water: new WaterChunk(wMat), sea: new CloudSea(cMat), puffs: new Puffs(pMat, 250), props: new PropChunk(), falls: new Falls(fMat, spray), life: new Life() };
     group.add(slot.terrain.mesh, slot.water.mesh, slot.sea.mesh, slot.puffs.mesh, slot.falls.mesh, spray.mesh, slot.props.group, slot.life.group);
-    group.visible = false; root.add(group); return slot;
+    sleeper(group).visible = false; root.add(group); return slot;
   });
   let job = null, center = 0;
   // Builds one chunk in small steps; every `yield` is a place where the rest can wait for the next frame.

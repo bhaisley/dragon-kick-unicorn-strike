@@ -65,7 +65,7 @@ Use a current version of Chrome, Edge, Safari or Firefox. The game picks the pic
 
 ## Under the hood
 
-| ![Preston leaping off his dragon to kick a robot by the torii gate](docs/media/karate-kick.webp) | ![Yuki's Blaster Corn hitting the Mega Mech](docs/media/blaster-corn.webp) |
+| ![Preston's Dragon Fireball bursting over the clouds](docs/media/dragon-fireball.webp) | ![Yuki's Blaster Corn hitting the Mega Mech](docs/media/blaster-corn.webp) |
 | --- | --- |
 
 The pictures on this page are straight from the game. It runs on three.js with WebGPU, and on WebGL 2 where that is missing.
