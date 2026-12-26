@@ -49,7 +49,7 @@ export function createSculpt(gltf, own) {
   const hips = bone('hips'), holder = new THREE.Group(); mixer.update(0); root.updateMatrixWorld(true); const h = hips.getWorldPosition(new THREE.Vector3()); root.rotation.y = Math.PI; root.position.set(h.x, -h.y, h.z); holder.add(root);
   // How high the hips are above the feet when standing
   let tall = 0; if (clips.legs) { clips.ride.setEffectiveWeight(0); clips.legs.setEffectiveWeight(1); mixer.update(0); holder.updateMatrixWorld(true); const v = new THREE.Vector3(); let low = 0; for (const n of ['foot.L', 'foot.R']) low = Math.min(low, bone(n)?.getWorldPosition(v).y ?? 0); tall = .06 - low; clips.legs.setEffectiveWeight(0); clips.ride.setEffectiveWeight(1); mixer.update(0); }
-  const chest = bone('chest'), head = bone('head'), q = new THREE.Quaternion(), e = new THREE.Euler(), bend = (b, x, y, z) => b?.quaternion.multiply(q.setFromEuler(e.set(x, y, z)));
+  const chest = bone('chest'), head = bone('head'), q = new THREE.Quaternion(), e = new THREE.Euler(), bend = (b, x, y, z) => b?.quaternion.multiply(q.setFromEuler(e.set(x, y, z))), clean = unbent([chest, head]);
   const w = Object.fromEntries(names.map(n => [n, n === 'ride' ? 1 : 0])), l = { vx: 0, vy: 0, boost: 0, nap: 0 }; let hurt = 0, ouch = 9, stage = '', look = 0, lookAt = 1, seen = 0;
 
   function update(dt, s) {
@@ -62,7 +62,7 @@ export function createSculpt(gltf, own) {
     loop('ride', 1 + (s.boost ? .8 : 0)); loop('cheer', 1); loop('legs', 1); loop('arms', 1); loop('attack', 1.7); if (clips.hurt) clips.hurt.time = Math.min(ouch, .46);
     if (kick && clips.kick) { const [a, b] = KICK[stage] ?? KICK.leap; clips.kick.time = lerp(a, b, clamp(s.karate)); }
     if (special && clips.special) clips.special.time = charge ? s.special < .3 ? lerp(0, .5, clamp(s.special / .3)) : .5 + (.5 - .5 * Math.cos(t * 5)) * .22 : lerp(.78, 1.2, clamp(s.special * 3));
-    mixer.update(0);
+    clean.back(); mixer.update(0); clean.keep();
     // Leaning into turns, glancing about on the title screen, nodding off in the rescue bubble
     l.vx = damp(l.vx, s.vx ?? 0, 7, dt); l.vy = damp(l.vy, s.vy ?? 0, 7, dt); l.boost = damp(l.boost, s.boost ? 1 : 0, 5, dt); l.nap = damp(l.nap, s.bubble ? 1 : 0, 4, dt);
     lookAt -= dt; if (lookAt < 0) { lookAt = 1.4 + Math.random() * 2; look = (Math.random() * 2 - 1) * .8; } seen = damp(seen, lobby ? look : 0, 5, dt);
@@ -70,6 +70,24 @@ export function createSculpt(gltf, own) {
     for (const m of mats) { m.userData.flash.value = hurt; m.userData.light.value = 1.6 + (s.night ?? 0) * 1.2 + (charge ? s.special * 4 : 0); }
   }
   return { root: holder, bone, tall, update, materials: mats, setLook(o = {}) { for (const m of mats) for (const part of ['hair', 'skin', 'outfit']) m.userData.look(part, o[part]); } };
+}
+
+// The game turns some bones a little further than the clip does. The mixer writes a bone only when the clip moves it, so where a clip
+// holds still the extra turns would pile up until the head spins. back() undoes them before the clip is applied, keep() notes the clean pose.
+function unbent(bones) {
+  const list = bones.filter(Boolean).map(b => [b, b.quaternion.clone()]);
+  return { back() { for (const [b, q] of list) b.quaternion.copy(q); }, keep() { for (const [b, q] of list) q.copy(b.quaternion); } };
+}
+// A jewel set in the harness: it follows the same bones as the ring around it, or the ring would slip away from it when the neck moves.
+export function cling(jewel, root) {
+  root.updateWorldMatrix(true, true); const V = THREE.Vector3, v = new V(), c = new V(), all = [], sum = {}, at = (m, i) => m.localToWorld(m.applyBoneTransform(i, v.fromBufferAttribute(m.geometry.attributes.position, i)));
+  const n = jewel.geometry.attributes.position.count; for (let i = 0; i < n; i++) c.add(at(jewel, i)); c.divideScalar(n); let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, at(jewel, i).distanceTo(c));
+  root.traverse(m => { if (!m.isSkinnedMesh || m === jewel || /wing/.test(m.name)) return; for (let i = 0; i < m.geometry.attributes.position.count; i++) { const d = at(m, i).sub(c).length(); if (d < r * 1.3 && v.z > r * -.25) all.push([d, m, i]); } });   // only the rim in front, not the neck behind it
+  all.sort((a, b) => Math.abs(a[0] - r) - Math.abs(b[0] - r)); all.length = Math.min(all.length, 400); if (!all.length) return;
+  for (const [, m, i] of all) for (let k = 0; k < 4; k++) { const w = m.geometry.attributes.skinWeight.getComponent(i, k), b = m.skeleton.bones[m.geometry.attributes.skinIndex.getComponent(i, k)].name; if (w > 0) sum[b] = (sum[b] ?? 0) + w; }
+  const best = Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 4), total = best.reduce((a, x) => a + x[1], 0), ix = new Uint16Array(n * 4), wt = new Float32Array(n * 4);
+  best.forEach(([name, w], k) => { const b = jewel.skeleton.bones.findIndex(q => q.name === name); if (b >= 0) for (let i = 0; i < n; i++) { ix[i * 4 + k] = b; wt[i * 4 + k] = w / total; } });
+  jewel.geometry.setAttribute('skinIndex', new THREE.BufferAttribute(ix, 4)); jewel.geometry.setAttribute('skinWeight', new THREE.BufferAttribute(wt, 4)); jewel.userData.holds = best.map(([b, w]) => b + ' ' + (w / total).toFixed(2));
 }
 
 // Puts the finished model in the saddle of a code-built hero
@@ -90,13 +108,13 @@ export function dressPup(pup, gltf, { size = 1.12, seat = .25 } = {}) {
   const q = new THREE.Quaternion(), e = new THREE.Euler(), base = group.getWorldQuaternion(new THREE.Quaternion());
   for (const [a, b] of [[flames[0], 'socket_jet_l'], [flames[1], 'socket_jet_r'], [anchors.mouth, 'socket_mouth']]) { const o = bone(b); if (!o) continue; o.getWorldQuaternion(q).invert(); o.add(a); a.position.set(0, 0, 0); a.quaternion.copy(q).multiply(base); a.scale.setScalar(1 / size); }
   const X = new THREE.Vector3(), turn = (b, x, y, z) => { if (!b) return; b.parent.getWorldQuaternion(q).invert(); X.set(x, y, z); const a = X.length(); if (a < 1e-4) return; X.divideScalar(a).applyQuaternion(group.getWorldQuaternion(base)).applyQuaternion(q); b.quaternion.premultiply(q.setFromAxisAngle(X, a)); };   // turns a bone about the axes of the whole dog
-  const head = bone('head'), earL = bone('ear.L'), earR = bone('ear.R'), tail = bone('tail'); let ride = 1, joy = 0, at = 0, yaw = 0, pitch = 0, toYaw = 0, toPitch = 0;
+  const head = bone('head'), earL = bone('ear.L'), earR = bone('ear.R'), tail = bone('tail'), clean = unbent([head, earL, earR, tail]); let ride = 1, joy = 0, at = 0, yaw = 0, pitch = 0, toYaw = 0, toPitch = 0;
   pup.update = (dt, s = {}) => {
     update(dt, s); dt = Math.min(dt, .1); const mode = s.mode ?? 'ride', t = (s.time ?? 0) + size, now = mode === 'attack' ? 'attack' : mode === 'fly' ? 'fly' : mode === 'happy' && ride < .5 ? 'fly' : 'ride';
     const k = 1 - Math.exp(-10 * dt); for (const n in clips) { w[n] += ((n === now ? 1 : 0) - w[n]) * k; const a = clips[n]; a.setEffectiveWeight(w[n] < .004 ? 0 : w[n]); a.time = (a.time + dt * (n === 'fly' ? 1.3 : 1)) % a.getClip().duration; }
     ride = damp(ride, mode === 'happy' ? ride > .5 ? 1 : 0 : mode === 'ride' ? 1 : 0, 7, dt); joy = damp(joy, mode === 'happy' ? 1 : 0, 7, dt); holder.position.y = lerp(0, seat, ride);
     if ((at -= dt) < 0) { at = .9 + Math.random() * 1.8; toYaw = (Math.random() * 1.6 - .8) * (mode === 'ride' ? 1 : .3); toPitch = Math.random() * .4 - .18; } yaw = damp(yaw, mode === 'attack' ? 0 : toYaw, 5, dt); pitch = damp(pitch, mode === 'attack' ? 0 : toPitch, 5, dt);
-    mixer.update(0); const wind = .35 + (1 - ride) * .5 + (s.thrust ?? 0) * .4;
+    clean.back(); mixer.update(0); clean.keep(); const wind = .35 + (1 - ride) * .5 + (s.thrust ?? 0) * .4;
     turn(head, pitch, yaw, Math.sin(t * 7) * joy * .2 - yaw * .2); turn(earL, wind * (.1 + Math.sin(t * 11) * .07), 0, Math.sin(t * 13) * .05); turn(earR, wind * (.1 + Math.sin(t * 11.7 + 1) * .07), 0, Math.sin(t * 12.2) * .05); turn(tail, 0, Math.sin(t * lerp(9, 17, joy)) * lerp(.35, .8, joy), 0);
     for (const m of mats) m.userData.light.value = .5 + (s.night ?? 0) * .6 + (s.thrust ?? 0) * .4;
   };
@@ -110,6 +128,7 @@ export function dressMount(hero, gltf, { hide, own, size = 1, rider = [0, 0, 0],
   root.traverse(o => { if (!o.isMesh) return; const wing = /wing/.test(o.name); o.material = paint(o.material, own, hide); if (wing) o.material.side = THREE.DoubleSide; mats.push(o.material); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; });
   // The wings beat at their own pace, so each clip is cut in two
   const mixer = new THREE.AnimationMixer(root), wings = /^wing/; for (const c of [...gltf.animations]) for (const part of ['', ':w']) { const k = c.clone(); k.name = c.name + part; k.tracks = c.tracks.filter(t => !t.name.startsWith('root.') && wings.test(t.name) === !!part); const a = clips[k.name] = mixer.clipAction(k); a.play(); w[k.name] = c.name === 'fly' ? 1 : 0; a.setEffectiveWeight(w[k.name]); a.setEffectiveTimeScale(0); }
+  root.traverse(o => { if (/_core$/.test(o.name) && o.isSkinnedMesh) cling(o, root); });
   const holder = new THREE.Group(); root.rotation.y = Math.PI; holder.scale.setScalar(size); holder.add(root); tilt.add(holder); mixer.update(0); hero.group.updateMatrixWorld(true);
   const q = new THREE.Quaternion(), base = tilt.getWorldQuaternion(new THREE.Quaternion());
   const hang = (o, socket, at = [0, 0, 0]) => { const b = bone(socket); if (!o || !b) return; const n = new THREE.Group(); b.getWorldQuaternion(q).invert(); b.add(n); n.quaternion.copy(q).multiply(base); n.scale.setScalar(1 / size); n.add(o); o.position.set(...at); o.quaternion.identity(); };
@@ -117,7 +136,7 @@ export function dressMount(hero, gltf, { hide, own, size = 1, rider = [0, 0, 0],
   const tail = ['tail5', 'tail4', 'tail3'].map(bone).find(Boolean); if (tail) { tail.add(anchors.tail); anchors.tail.position.set(0, .45, 0); }
   for (const p of parts) p.removeFromParent(); live.mount = false;
   const X = new THREE.Vector3(), turn = (b, x, y, z) => { if (!b) return; X.set(x, y, z); const a = X.length(); if (a < 1e-3) return; b.parent.getWorldQuaternion(q).invert(); X.divideScalar(a).applyQuaternion(tilt.getWorldQuaternion(base)).applyQuaternion(q); b.quaternion.premultiply(q.setFromAxisAngle(X, a)); };   // turns a bone about the axes of the whole animal
-  const necks = ['neck1', 'neck2', 'neck3'].map(bone).filter(Boolean), head = bone('head'), tails = ['tail1', 'tail2', 'tail3', 'tail4', 'tail5'].map(bone).filter(Boolean), l = { vx: 0, lag: 0, vy: 0, lobby: 0, calm: 0, glow: 0, bow: 0 }; let hurt = 0, ouch = 9, leap = 9, was = false, out = 0;
+  const necks = ['neck1', 'neck2', 'neck3'].map(bone).filter(Boolean), head = bone('head'), tails = ['tail1', 'tail2', 'tail3', 'tail4', 'tail5'].map(bone).filter(Boolean), l = { vx: 0, lag: 0, vy: 0, lobby: 0, calm: 0, glow: 0, bow: 0 }, clean = unbent([...necks, head, ...tails]); let hurt = 0, ouch = 9, leap = 9, was = false, out = 0;
   function pose(dt, s) {
     dt = Math.min(dt, .1); const t = s.time ?? 0, kick = (s.karate ?? -1) >= 0, special = (s.special ?? -1) >= 0, release = special && s.specialStage === 'release', lobby = s.mode === 'lobby', boost = s.boost || 0;
     if ((s.hurt ?? 0) > hurt + .3) ouch = 0; hurt = s.hurt ?? 0; ouch += dt; if (kick && !was) leap = 0; was = kick; leap += dt; out = release ? out + dt : 0;
@@ -126,7 +145,7 @@ export function dressMount(hero, gltf, { hide, own, size = 1, rider = [0, 0, 0],
     const loop = (n, speed) => { const a = clips[n]; if (a) a.time = (a.time + dt * speed) % a.getClip().duration; }, at = (n, v) => { for (const p of ['', ':w']) if (clips[n + p]) clips[n + p].time = Math.min(v, clips[n + p].getClip().duration - .001); };
     loop('fly', 1 + boost * .5); loop('fly:w', (1 + Math.max(0, s.vy ?? 0) * .45) * (lobby || s.podium ? .6 : 1)); loop('glide', lobby ? .8 : 1); loop('glide:w', 1); loop('cheer', 1); loop('cheer:w', 1); at('attack', leap); at('hurt', ouch);
     if (special) at('special', release ? out < .22 ? lerp(wind[0], wind[1], ease.outCubic(out / .22)) : lerp(wind[1], wind[2], .5 - .5 * Math.cos((out - .22) * 4)) : Math.min(1, s.special * 1.2) * wind[0] + Math.sin(t * 38) * .008);
-    mixer.update(0);
+    clean.back(); mixer.update(0); clean.keep();
     l.vx = damp(l.vx, s.vx ?? 0, 7, dt); l.lag = damp(l.lag, l.vx, 5, dt); l.vy = damp(l.vy, s.vy ?? 0, 7, dt); l.lobby = damp(l.lobby, lobby ? 1 : 0, 5, dt); l.calm = damp(l.calm, s.bubble ? 1 : 0, 4, dt);
     // While the riders stand on the saddle, the mount turns its side to the camera and lowers its head
     l.bow = damp(l.bow, s.podium ? 1 : 0, 5, dt); tilt.rotation.y -= side * l.bow * .4; const look = l.lobby * (.36 + Math.sin(t * .5) * .16) - l.vx * .2; holder.updateWorldMatrix(true, true); for (const b of necks) turn(b, l.vy * .08 - l.calm * .16 - l.bow * .5 / necks.length, look * 2 / necks.length, 0); turn(head, l.vy * .1 - l.calm * .1 + l.bow * .3, look * .5, -l.vx * .1);
