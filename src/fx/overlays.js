@@ -36,7 +36,7 @@ function wordTexture(text, color, inUse) {
   x.strokeText(text, 0, 0); const g = x.createLinearGradient(0, -size * .45, 0, size * .4); g.addColorStop(0, '#fff06a'); g.addColorStop(.45, '#ffc400');
   g.addColorStop(1, '#ff4d00'); x.fillStyle = g; x.fillText(text, 0, 0);
   t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; words.set(key, t);
-  if (words.size > 24) for (const [old, tex] of words) if (!inUse(tex)) { words.delete(old); tex.dispose(); break; }
+  if (words.size > 32) for (const [old, tex] of words) if (!inUse(tex)) { words.delete(old); tex.dispose(); break; }
   return t;
 }
 export function createPops(ctx) {
@@ -55,6 +55,8 @@ export function createPops(ctx) {
     const m = fxMesh(geo, mat, 60); m.visible = false; ctx.root.add(m); ctx.warmables.push(m); return { m, pos, look, map, age: 9, tilt: 0 };
   }); let next = 0;
   return {
+    // Drawing a word and sending it to the graphics card takes long enough to be felt, so all of them are made while the game loads.
+    prepare(renderer, list) { for (const [text, color] of list) renderer.initTexture(wordTexture(text, color, () => true)); },
     pop(pos, text, color = '#ff3fae') {
       const s = slots[next++ % slots.length]; s.pos.value.copy(pos); s.map.value = wordTexture(String(text), color, t => slots.some(x => x.map.value === t));
       s.age = 0; s.tilt = (rand() - .5) * .35; s.life = 1;

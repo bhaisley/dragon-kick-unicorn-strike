@@ -1,7 +1,0 @@
-<canvas id="c" style="position:fixed;inset:0;width:100vw;height:100vh"></canvas><script type="module">
-import * as THREE from '../vendor/three.js'; import { CloudPanorama } from '../src/world/clouds.js'; import { setLook, now, U, skyColor } from '../src/world/look.js'; import { G } from '../src/lib/materials.js';
-const T = THREE.TSL, r = new THREE.WebGPURenderer({ canvas: document.getElementById('c') }); await r.init(); r.setSize(1400, 380, false); r.toneMapping = THREE.ACESFilmicToneMapping;
-setLook(.25); G.sunDir.value.copy(now.sunDir); const c = new CloudPanorama(r, 1024), m = new THREE.MeshBasicNodeMaterial({ fog: false }), q = T.uv(), az = q.x.sub(.5).mul(6.28318), el = q.y.oneMinus().mul(.75).sub(.03), dir = T.vec3(T.sin(az).mul(T.cos(el)), T.sin(el), T.cos(az).mul(T.cos(el).negate()));
-m.colorNode = T.Fn(() => { const b = skyColor(dir), s = c.shade(dir, b); return T.vec4(T.mix(b, s.rgb, s.a), 1); })(); const quad = new THREE.QuadMesh(m); c.last.set(9, 9, 9);
-window.shoot = async i => { setLook(.25); c.place.value.set((i * .37 + .13) % 1, (i * .61 + .13) % 1); G.sunDir.value.copy(now.sunDir); G.night.value = now.night; c.update(now.sunDir, 0, true); r.setRenderTarget(null); quad.render(r); await r.backend.device.queue.onSubmittedWorkDone(); }; window.READY = 1;
-</script>

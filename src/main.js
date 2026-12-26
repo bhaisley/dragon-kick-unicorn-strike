@@ -12,26 +12,30 @@ import { createInput } from './input.js';
 import { createFullscreen } from './fullscreen.js';
 import { createYuki } from './heroes/yuki.js';
 import { createPreston } from './heroes/preston.js';
+import { FILL, brighten, createSculpt, dress, dressPup, loadModel } from './heroes/sculpt.js';
 import { createCorgi } from './heroes/corgi.js';
 import { Game } from './game/game.js';
+import { COMIC } from './game/hero.js';
 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search);
 // The menus remember these between visits and report them through onSetting
 const settings = { quality: 'auto', autoYuki: true, autoPreston: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
 const nextFrame = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 60); });
+// Finished 3D models of the riders, with the colours they were painted in. Without the file the rider built in code flies.
+const SCULPTS = { preston: ['assets/models/preston.glb', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], yuki: ['assets/models/yuki.glb', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], pupBlue: ['assets/models/shuki.glb'] };
 const errors = window.ERRORS = [];
 addEventListener('error', e => errors.push(String(e.message))); addEventListener('unhandledrejection', e => errors.push(String(e.reason?.stack ?? e.reason)));
 
 let game, ui, audio, engine, input, full, last = null, paused = false, shown = 'loading', opened = 0, quiet = 0, told = false;
 const callbacks = {
-  onStart(o) { last = o; paused = false; shown = 'none'; audio.muffle(0); audio.stinger('start'); game.start(o); pointer(); $('#game').focus({ preventScroll: true }); },
+  onStart(o) { last = o; paused = false; shown = 'none'; audio.muffle(0); audio.stinger('start'); engine.renew(); game.start(o); pointer(); $('#game').focus({ preventScroll: true }); },
   onResume() { paused = false; shown = 'none'; ui.show('none'); input.playing = true; audio.muffle(0); },
   onQuit() { paused = false; audio.muffle(0); game.lobby(); show('title'); },
   onRestart() { callbacks.onStart(last); },
   // From the results screen this goes on to the next mission, from the game over screen back to the last checkpoint
   onContinue() { if (game.screen === 'win') return callbacks.onStart({ ...last, mission: game.result.next ?? last.mission }); paused = false; shown = 'none'; if (!game.resume()) callbacks.onStart(last); },
   onLook(hero, look) { game?.heroes[hero].model.setLook(look); },
-  onSetting(k, v) { settings[k] = v; if (k === 'full') { if (v && !full.on) full.want?.(); } else if (k === 'quality') { if (engine) { engine.setQuality(v); engine.auto = v === 'auto'; } } else if (k === 'music' || k === 'sfx' || k === 'voice') audio.setVolume({ [k]: v }); },
+  onSetting(k, v) { settings[k] = v; if (k === 'full') { if (v && !full.on) full.want?.(); } else if (k === 'quality') { if (engine) { engine.auto = v === 'auto'; engine.setQuality(v); } } else if (k === 'music' || k === 'sfx' || k === 'voice') audio.setVolume({ [k]: v }); },
   onPause() { pause(); },
   onFull() { full.toggle(); },
   onSwap() { input.swapped = !input.swapped; audio.play('select'); devices(); },
@@ -61,22 +65,35 @@ async function boot() {
     const f = $('#fail'); f.querySelector('h1').textContent = 'The picture stopped'; f.querySelector('div').textContent = 'Press any key or tap the screen to start again.'; f.querySelector('pre').textContent = info.message ?? ''; f.hidden = false; $('#ui').hidden = true;
     for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => location.reload(), { once: true });
   };
+  const arriving = Object.fromEntries(Object.entries(SCULPTS).map(([id, [file]]) => [id, Q.has('plain') ? null : loadModel(file)]));
   const rail = new Rail(1), rig = new THREE.Group(); engine.scene.add(rig);
   const fx = await step(.16, () => createFX({ scene: engine.scene, rig, camera: engine.camera }));
   const models = {};
   models.yuki = await step(.24, () => createYuki()); models.preston = await step(.36, () => createPreston());
   for (const [k, p] of [['pupBlue', CONFIG.pups.blue], ['pupRed', CONFIG.pups.red]]) models[k] = await step(.46, () => createCorgi({ collar: p.collar, blaze: p.blaze }));
+  for (const id in SCULPTS) { const g = Q.has('plain') ? null : await arriving[id]; if (g) id.startsWith('pup') ? dressPup(models[id], g) : dress(models[id], createSculpt(g, SCULPTS[id][1])); }
+  for (const m of Object.values(models)) brighten(m.group);
   const world = await step(.54, () => createWorld({ engine, rail })); await step(.7, () => texturesReady());
-  game = window.GAME = new Game({ engine, world, rail, rig, fx, audio, ui, input, models, settings });
+  // The lower picture settings use fewer particles, simpler explosions and thinner clouds
+  const detail = () => { fx.setQuality({ medium: .6, low: .3 }[engine.tier] ?? 1); world.setDetail(engine.tier); }; detail(); engine.onquality = () => { detail(); fx.warm(); };
+  game = window.GAME = new Game({ engine, world, rail, rig, fx, audio, ui, input, models, settings }); game.fill = FILL;
   const touchUI = () => { if (input.touch !== null) return; input.touch = undefined; input.lastDevice = 'touch'; input.thumbs = true; ui.touch(s => { if (s.x || s.y || s.blast || s.karate || s.special || s.pup) { input.lastDevice = 'touch'; input.thumbs = true; } input.touch = s; if (s.pause) pause(); }); };
   if (matchMedia('(hover: none) and (pointer: coarse)').matches) touchUI(); else addEventListener('touchstart', touchUI, { once: true, passive: true });
    input.onpad = () => { if (game.screen === 'play' && !paused && input.pads.length < (boot.pads ?? 0)) pause(); boot.pads = input.pads.length; devices(); };
   const fit = () => engine.resize(innerWidth, innerHeight); addEventListener('resize', fit); fit();
+  try { await document.fonts.load('400 40px "Dela Gothic One"', 'POW!'); } catch { /* drawn in another font */ } fx.prepareWords(engine.renderer, COMIC);
   // Draw every robot, boss and effect once behind the loading screen, so nothing stutters the first time it shows up
-  world.setMission('day', 1); world.setTime(.45); await step(.76, () => game.warm(true)); game.update(1 / 60); await step(.82, () => engine.render(1 / 60, 16)); engine.setSplit(true); game.update(1 / 60); await step(.9, () => engine.render(1 / 60, 16)); engine.setSplit(false); game.warm(false); await step(.97, () => { game.update(1 / 60); engine.render(1 / 60, 16); });
+  world.setMission('day', 1); world.setTime(.45); await step(.76, () => game.warm(true)); game.update(1 / 60); let hide = showAll(engine.scene); await step(.8, () => engine.render(1 / 60, 16)); hide();
+  engine.setSplit(true); game.update(1 / 60); hide = showAll(engine.scene); await step(.9, () => engine.render(1 / 60, 16)); hide(); engine.setSplit(false); game.warm(false); await step(.97, () => { game.update(1 / 60); engine.render(1 / 60, 16); });
   for (let i = 0; i < 2; i++) await nextFrame(); ui.loading(1, ''); addEventListener('pointerdown', () => { audio.unlock(); hello(); }); addEventListener('keydown', () => audio.unlock());
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!Q.has('bot') && !full.busy) pause(); });
   show('title'); window.READY = true; if (Q.has('manual')) return; let was = performance.now(); engine.renderer.setAnimationLoop(now => { const ms = now - was; was = now; frame(ms / 1000, ms); });
+}
+// Shows everything there is, wherever it is: the lamps of the night, the props of places further on, every flame and shield.
+// A frame drawn like this builds all shaders and buffers behind the loading screen instead of in the middle of a flight.
+function showAll(root) {
+  const list = []; root.traverse(o => { if (o.isLight || o.isCamera) return; let unused = false; for (let q = o; q; q = q.parent) unused ||= !!q.userData.unused; if (!unused) list.push([o, o.visible, o.frustumCulled]); });
+  for (const [o] of list) { o.visible = true; o.frustumCulled = false; } return () => { for (const [o, v, f] of list) { o.visible = v; o.frustumCulled = f; } };
 }
 // The first press on the title screen is greeted by the heroes shouting the name of the game (browsers allow no sound before it)
 let greeted = false; function hello() { if (greeted || !window.READY || shown !== 'title') return; greeted = true; setTimeout(() => audio.clip?.('team'), 350); }

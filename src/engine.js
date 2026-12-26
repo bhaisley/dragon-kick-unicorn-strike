@@ -17,13 +17,13 @@ import { clamp, damp } from './lib/util.js';
 const { pass, mrt, output, velocity, normalView, metalness, roughness, vec2, vec3, vec4, float, int, uniform, sample, screenUV, uv, packNormalToRGB, unpackRGBToNormal, builtinAOContext, builtinShadowContext, renderOutput, mix, smoothstep, length, dot, fract, sin, saturate, max, min, Fn, Loop, luminance, time, interleavedGradientNoise, screenCoordinate, texture, color, context } = THREE.TSL;
 
 export const TIERS = {
-  //        res scale, shadow map, pre-pass effects,            blur taps
-  ultra:  { scale: 1,   shadow: 4096, ao: 1, contact: 1, ssr: 1, rays: 1, taa: 1, blur: 12, bloom: 1, dpr: 2 },
-  high:   { scale: .77, shadow: 2048, ao: 1, contact: 0, ssr: 1, rays: 0, taa: 1, blur: 8,  bloom: 1, dpr: 1.5 },
-  medium: { scale: .67, shadow: 2048, ao: 1, contact: 0, ssr: 0, rays: 0, taa: 1, blur: 6,  bloom: 1, dpr: 1.25 },
-  low:    { scale: .8,  shadow: 1024, ao: 0, contact: 0, ssr: 0, rays: 0, taa: 0, blur: 0,  bloom: 1, dpr: 1 },
+  //        res scale, shadow map, pre-pass effects,            blur taps         most pixels drawn (screens with more get a slightly softer picture)
+  ultra:  { scale: 1,   shadow: 4096, ao: 1, contact: 1, ssr: 1, rays: 1, taa: 1, blur: 12, bloom: 1, dpr: 2, pixels: 6.0e6 },
+  high:   { scale: .77, shadow: 2048, ao: 1, contact: 0, ssr: 1, rays: 0, taa: 1, blur: 8,  bloom: 1, dpr: 1.5, pixels: 2.6e6 },
+  medium: { scale: .67, shadow: 2048, ao: 1, contact: 0, ssr: 0, rays: 0, taa: 1, blur: 6,  bloom: 1, dpr: 1.25, pixels: 1.9e6 },
+  low:    { scale: .8,  shadow: 1024, ao: 0, contact: 0, ssr: 0, rays: 0, taa: 0, blur: 0,  bloom: 1, dpr: 1, pixels: 1.4e6 },
 };
-const ORDER = ['low', 'medium', 'high', 'ultra'];
+const ORDER = ['low', 'medium', 'high', 'ultra'], SIZES = [1, .86, .74, .63];   // SIZES: steps of the picture size while the tier stays
 // Split screen draws everything twice, so each view gives up its most expensive steps.
 const splitTier = t => ({ ...t, scale: t.scale * .86, rays: 0, ssr: t.shadow > 2048 ? 1 : 0, contact: t.shadow > 2048 ? 1 : 0, blur: Math.min(t.blur, 6), dpr: Math.min(t.dpr, 1.5) });
 
@@ -35,7 +35,8 @@ THREE.VelocityNode.prototype.update = function (frame) {
   baseUpdate.call(this, frame); const o = frame.object; let r = moves.get(o);
   if (!r) moves.set(o, r = { prev: o.matrixWorld.clone(), cur: o.matrixWorld.clone(), tick });
   if (r.tick !== tick) { r.prev.copy(tick - r.tick > 2 ? o.matrixWorld : r.cur); r.cur.copy(o.matrixWorld); r.tick = tick; }
-  this.previousModelWorldMatrix.value.copy(r.prev);
+  // A skinned mesh is placed by its bones, and its shader takes the mesh's own place out again with today's matrix, so the matrix put back must be today's too
+  this.previousModelWorldMatrix.value.copy(o.isSkinnedMesh && o.bindMode === THREE.AttachedBindMode ? o.matrixWorld : r.prev);
 };
 
 export async function createEngine({ canvas, quality = 'high', auto = true, forceWebGL = false, dpr = null } = {}) {
@@ -98,7 +99,7 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
       }
       if (tier.rays) {
         const g = THREE.godrays(depth, camera, sun); g.raymarchSteps.value = 32; g.density.value = .35; g.maxDensity.value = .45; g.resolutionScale = .5; passes.push(g);
-        lit = lit.add(vec4(vec3(G.sunColor).mul(g.getTextureNode().sample(screenUV).r.mul(.35)), 0));
+        lit = lit.add(vec4(vec3(G.sunColor).mul(g.getTextureNode().sample(screenUV).r.mul(.16)), 0));
       }
       const taa = tier.scale < 1 ? THREE.taau(lit, depth, vel, camera) : THREE.traa(lit, depth, vel, camera);
       taa.useSubpixelCorrection = false; passes.push(taa); img = taa;
@@ -135,10 +136,10 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
   }
   const ao_ = (depth, nrm, camera) => { const a = THREE.ao(depth, nrm, camera); a.radius.value = .9; a.thickness.value = 1; a.scale.value = 1.25; a.samples.value = 8; a.resolutionScale = .5; a.useTemporalFiltering = true; return a; };
 
-  let w = 0, h = 0, copy = null;
+  let w = 0, h = 0, copy = null, size = 0;
   // Split screen uses two canvases side by side. WebGPU can draw to both; WebGL2 draws the left view first and copies it across.
   function resize(W = innerWidth, H = innerHeight) {
-    w = W; h = H; const ratio = dpr ?? Math.min(devicePixelRatio || 1, tier.dpr), vw = split ? Math.floor(w / 2) : w;
+    w = W; h = H; const ratio = (dpr ?? Math.min(devicePixelRatio || 1, tier.dpr, Math.sqrt(tier.pixels / (w * h)))) * SIZES[size], vw = split ? Math.floor(w / 2) : w;
     views.forEach((v, i) => {
       if (!v.canvas || (i && !split)) { if (v.canvas) v.canvas.style.display = 'none'; return; }
       v.camera.aspect = vw / h; v.camera.updateProjectionMatrix();
@@ -166,20 +167,34 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
     G.sunDir.value.copy(_f); G.sunColor.value.copy(sun.color);
   }
 
-  // Automatic quality: average the frame time and step down (or, carefully, up).
-  let acc = 0, n = 0, calm = 0, tried = {}, autoOn = auto, settle = 0, slow = 0;
+  // Automatic quality. The picture size follows the speed within about a second, in small steps that need no new shaders,
+  // so a computer that is busy with something else for a while just gets a softer picture. A whole tier only goes when the
+  // smallest picture is still too slow, because that means building new shaders. Nothing is ever raised a tier in flight.
+  let acc = 0, n = 0, autoOn = auto, settle = 0, slow = 0, late = 0, calm = 0, wait = 5000, grown = Infinity, first = 0, rest = 0;
+  function setSize(i) { size = i; resize(w, h); settle = 350; acc = n = late = calm = 0; }
   function govern(ms) {
-    if (!autoOn || document.hidden || !ms) return; if (settle > 0) { settle -= Math.min(ms, 250); return; } if (ms > 250) { if (++slow < 3) return; } else slow = 0; acc += ms; n++; if (acc < 2500) return;
-    const avg = acc / n; acc = n = 0; const i = ORDER.indexOf(name);
-    if (avg > 24 && i > 0) { tried[name] = true; setQuality(ORDER[i - 1]); calm = 0; }
-    else if (avg < 13 && i < ORDER.length - 1 && !tried[ORDER[i + 1]]) { if (++calm >= 4) { setQuality(ORDER[i + 1]); calm = 0; } } else calm = 0;
+    if (!autoOn || document.hidden || !ms) return; if (settle > 0) { settle -= Math.min(ms, 250); return; } grown += ms; if ((rest -= ms) > 0) return;
+    if (ms > 250) { if (++slow < 3) return; } else slow = 0; acc += Math.min(ms, 1000); n++; if (acc < 500) return;
+    const avg = acc / n; acc = n = 0;
+    if (avg > 21) {
+      calm = 0; if (++late < 2 && avg < 30) return; const i = ORDER.indexOf(name); first ||= avg;
+      if (grown < 6000) { wait = Math.min(wait * 2, 80000); grown = Infinity; }          // the bigger picture was too much: wait longer before the next try
+      if (size < SIZES.length - 1) setSize(Math.min(SIZES.length - 1, size + (avg > 32 ? 2 : 1)));
+      else if (i > 0) { size = 1; setQuality(ORDER[i - 1]); }
+      else if (avg > first * .93) { size = 0; rest = 180000; first = 0; setQuality('high'); resize(w, h); }     // nothing helped, so the drawing is not what is slow (a browser saving power, for example)
+    } else { late = 0; if (avg < 18.5 && size && (calm += 500) > wait) { setSize(size - 1); grown = 0; } if (!size && avg < 18.5) first = 0; }
   }
-  function setQuality(q) { if (q === 'auto') { autoOn = true; tried = {}; acc = n = calm = 0; q = 'high'; } if (q === name) return; build(q); resize(w, h); api.onquality?.(q); }
+  function setQuality(q) {
+    if (q === 'auto') { autoOn = true; first = rest = acc = n = calm = late = size = 0; wait = 5000; q = 'high'; } else if (!autoOn) size = 0;
+    if (q !== name) { build(q); api.onquality?.(q); } resize(w, h);
+  }
 
   let t = 0;
   const api = {
-    renderer, scene, camera, views, sun, post, G, webgpu, tier: quality, settings: null, resize, aimSun, setQuality, setSplit,
-    get split() { return split; },
+    renderer, scene, camera, views, sun, post, G, webgpu, tier: quality, settings: null, resize, aimSun, setQuality, setSplit, govern,
+    get split() { return split; }, get size() { return SIZES[size]; },
+    // Between flights a slower tier may go up again, if the picture has been fluent
+    renew() { const i = ORDER.indexOf(name); if (autoOn && !size && i < 2 && calm >= 0 && !late) setQuality(ORDER[i + 1]); },
     get auto() { return autoOn; }, set auto(v) { autoOn = v; },
     // dt: game seconds (for time), real: wall-clock milliseconds since the last frame (for quality control)
     render(dt, real = 16) {

@@ -1,6 +1,7 @@
 // Plays the game with bots in your own Chrome (with its graphics card), measures the frame rate and saves pictures.
 // Needs nothing installed besides Node 22 or newer and Chrome.
 //   node tools/bench.mjs [--out bench] [--chrome "/path/to/chrome"] [--w 1920 --h 1080] [--q auto] [--only solo-day,coop-day] [--show] [--soft]
+//   --long also plays both missions to the end and lists every slow frame; --scale 2 draws like a Retina screen
 import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { serve } from './serve.mjs';
 const A = process.argv.slice(2), opt = (n, d) => { const i = A.indexOf('--' + n); return i < 0 ? d : A[i + 1] && !A[i + 1].startsWith('--') ? A[i + 1] : true; };
 const out = path.resolve(opt('out', 'bench')), W = +opt('w', 1920), H = +opt('h', 1080), Q = opt('q', 'auto'), only = opt('only', '') && String(opt('only', '')).split(',');
@@ -21,7 +22,7 @@ let id = 0; const wait = new Map(), log = new Set(); ws.addEventListener('messag
 const send = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
 const run = async code => { const r = await send('Runtime.evaluate', { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'page error'); return r.result?.result?.value; };
 const shot = async name => { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 90 }); if (r.result?.data) fs.writeFileSync(path.join(out, name + '.jpg'), Buffer.from(r.result.data, 'base64')); };
-await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: +opt('scale', 1), mobile: false });
 const t0 = Date.now(), report = { quality: Q, size: `${W}x${H}`, jobs: {} };
 await send('Page.navigate', { url: `http://localhost:${server.address().port}/index.html?bot&q=${Q}${opt('gl', false) ? '&gl' : ''}` });
 for (;;) { const s = await run(`return window.READY ? 'ready' : document.querySelector('#fail') && !document.querySelector('#fail').hidden ? document.querySelector('#fail pre').textContent : ''`).catch(() => ''); if (s === 'ready') break; if (s) { console.log('The game could not start: ' + s); process.exit(1); } if (Date.now() - t0 > +opt('timeout', 600) * 1000) { console.log('The game was not ready in time.'); process.exit(1); } await new Promise(r => setTimeout(r, 250)); }
@@ -35,6 +36,15 @@ for (const [name, [mode, hero, mission, level, section, before, until, seconds]]
   const r = await run(`const g = GAME, d = [], end = performance.now() + ${seconds * 1000}; let was = performance.now(); await new Promise(done => { const f = () => { const n = performance.now(); d.push(n - was); was = n; n < end ? requestAnimationFrame(f) : done(); }; requestAnimationFrame(f); });
     d.shift(); d.sort((a, b) => a - b); const sum = d.reduce((a, b) => a + b, 0), i = g.engine.renderer.info; return { fps: +(1000 * d.length / sum).toFixed(1), middle: +d[d.length >> 1].toFixed(1), slow5: +d[Math.floor(d.length * .95)].toFixed(1), worst: +d[d.length - 1].toFixed(1), tier: g.engine.quality ?? g.engine.tier, scale: g.engine.scale, screen: g.screen, boss: g.boss?.s.action, hp: g.both.map(h => h.hp), triangles: i.render.triangles, draws: i.render.drawCalls };`).catch(e => ({ error: e.message }));
   await shot(name + '-2'); report.jobs[name] = r; console.log(name.padEnd(16), JSON.stringify(r));
+}
+// Whole missions played by bots: every slow frame is listed with what the page itself needed for it (js) and what was going on
+for (const [name, mode, mission] of [['mission-day', 'coop', 'day'], ['mission-night', 'coop', 'night']]) {
+  if (only ? !only.includes(name) : !opt('long', false)) continue;
+  const r = await run(`const g = GAME, { bot, SKILL } = await import('/tools/bot.js'), e = g.engine; g.input.read = id => bot(g, g.heroes[id], SKILL.adult); let js = 0, a, b; if (!window.TIMED) { window.TIMED = {}; const u = g.update, r = e.render; g.update = (...x) => { const t = performance.now(), v = u.apply(g, x); TIMED.update = performance.now() - t; return v; }; e.render = (...x) => { const t = performance.now(); r.apply(e, x); TIMED.render = performance.now() - t; }; }
+    g.start({ mode: '${mode}', hero: 'yuki', mission: '${mission}', level: 'normal' }, null); const d = [], slow = [], from = performance.now(); let was = from, sizes = {};
+    await new Promise(done => { const f = () => { const n = performance.now(), ms = n - was; was = n; if (d.push(ms) > 3 && ms > 24) slow.push({ at: +((n - from) / 1000).toFixed(1), ms: +ms.toFixed(1), update: +(TIMED.update ?? 0).toFixed(1), render: +(TIMED.render ?? 0).toFixed(1), part: g.section, boss: g.boss?.s.action, foes: g.foes.count(), tier: e.tier, size: e.size }); const k = e.tier + ' ' + e.size; sizes[k] = (sizes[k] ?? 0) + 1; if (g.screen === 'over') g.resume(); if (g.screen === 'win' && g.resultT < 1 || n - from > ${+opt('seconds', 260)} * 1000) return done(); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    d.sort((a, b) => a - b); const at = q => +d[Math.floor((d.length - 1) * q)].toFixed(1); return { screen: g.screen, seconds: +((was - from) / 1000).toFixed(0), fps: +(1000 * d.length / (was - from)).toFixed(1), middle: at(.5), slow1: at(.99), worst: at(1), over24: slow.length, over50: slow.filter(s => s.ms > 50).length, sizes, slow: slow.sort((a, b) => b.ms - a.ms).slice(0, 60).sort((a, b) => a.at - b.at) };`).catch(e => ({ error: e.message }));
+  await shot(name); report.jobs[name] = r; console.log(name.padEnd(16), JSON.stringify({ ...r, slow: r.slow?.length }));
 }
 report.messages = [...log]; report.errors = await run('return (window.ERRORS ?? []).map(String)').catch(() => []); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); console.log([...log].slice(0, 20).join('\n')); console.log('Saved in ' + out);
 ws.close(); child.kill(); server.close(); setTimeout(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* still in use */ } process.exit(0); }, 800);

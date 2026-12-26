@@ -1,7 +1,6 @@
 // Explosions, shock rings and flashes. The heart of each explosion is a small ray-marched cloud that burns,
 // cools to smoke and breaks apart; sparks, puffs, gears and stars from the particle pools dress it up.
 import * as THREE from '../../vendor/three.js';
-import {  } from '../lib/util.js';
 import { BACK, BirthPool, G, HIDDEN, STREAM, bands, cameraLocal, fireRamp, flight, fxMaterial, ign, inst, nearFade, plainColor, project, quad, quadGeometry, rand, toColor, toView, vary } from './common.js';
 const { Fn, If, Loop, Break, float, int, vec2, vec3, vec4, texture3D, mix, smoothstep, saturate, fract, abs, sin, cos, exp, max, min, pow, sqrt, length, normalize, select, cross, dot, positionGeometry } = THREE.TSL;
 

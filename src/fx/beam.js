@@ -84,7 +84,7 @@ export function createRainbowBeam(ctx, particles) {
       Loop(5, () => { gap.mulAssign(.5); test(clampN(at.sub(gap), t0, t1).toVar()); test(clampN(at.add(gap), t0, t1).toVar()); });
       const p = ro.add(rd.mul(at)).toVar(), s = p.z, angle = p.y.atan(p.x), d = best;
       const n = texture3D(ctx.noise, vec3(cos(angle).mul(.4), sin(angle).mul(.4), s.mul(.035).sub(now.mul(1.1))), int(0)).toVar();
-      const ring = d.sub(1.1).div(REACH - 1.2).add(n.r.sub(.5).mul(.2)).toVar(),
+      const ring = d.sub(1.1).div(REACH - 1.2).add(n.r.sub(.5).mul(.09)).toVar(),
         aura = smoothstep(1.05, .35, ring).mul(smoothstep(-.6, -.1, ring)).mul(n.g.mul(1.1).add(.3)).toVar();
       const rays = pow(abs(sin(angle.mul(3.5).sub(s.mul(.09)).add(spin.mul(.5)))), 2).mul(.6).add(.5), core = exp(d.mul(d).mul(-3)),
         glow = exp(max(d.sub(.7), 0).mul(-2.6)).mul(.55), k = saturate(aura.mul(rays)).toVar();

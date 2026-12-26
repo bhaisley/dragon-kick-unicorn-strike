@@ -11,9 +11,9 @@ const TIMES = { intro: 4.6, idle: 1.3, aim: 1, fire: 2.6, missiles: 2.2, punch: 
 
 export class Boss {
   constructor(game, kind) {
-    this.game = game; this.kind = kind; this.m = kind === 'mech' ? createMegaMech() : createSerpent(); this.scale = kind === 'mech' ? 1.55 : 1; this.m.group.scale.setScalar(this.scale); this.m.group.visible = false; game.rig.add(this.m.group);
+    this.game = game; this.kind = kind; this.m = kind === 'mech' ? createMegaMech() : createSerpent(); this.scale = kind === 'mech' ? 2.2 : 1.6; this.m.group.scale.setScalar(this.scale); this.m.group.visible = false; game.rig.add(this.m.group);
     this.name = CONFIG.bosses[kind]; this.pos = new V(); this.target = new V(); this.laserFrom = new V(); this.laserTo = new V(); this.on = false; this.vel = new V();
-    this.s = { time: 0, action: 'idle', k: 0, target: this.target, hurt: 0, hp: 1, broken: {}, night: 0, path: (u, o) => this.body(this.travel - u * 58, o) };
+    this.s = { time: 0, action: 'idle', k: 0, target: this.target, hurt: 0, hp: 1, broken: {}, night: 0, path: (u, o) => { this.body(this.travel - u * 58 * this.scale, o); o.z -= u * 14; return o; } };
     this.parts = this.m.parts.map(p => ({ ...p, r: p.radius * this.scale, pos: new V(), vel: this.vel, dead: false, boss: this, damage: (n, by, how) => this.damage(this.parts.find(q => q.name === p.name), n, by, how), trip: by => this.trip(by), get kickPos() { return this.pos; } }));
   }
   start(hp) { this.on = true; this.dead = false; this.max = this.hp = Math.round(hp * this.game.diff.boss); this.turn = 0; this.t = 0; this.travel = 0; this.s.broken = {}; this.s.hp = 1; this.partHp = {}; this.parts.forEach(p => { p.dead = false; this.partHp[p.name] = this.max * .2; }); this.act('intro'); this.m.group.visible = true; }
@@ -31,7 +31,7 @@ export class Boss {
       const y = a === 'intro' ? lerp(-60, -5, ease.outCubic(clamp(k * 1.25))) : a === 'defeat' ? -5 - k * k * 40 : -5 + Math.sin(g.time * .8) * 1.4; this.pos.set(a === 'defeat' ? this.pos.x : damp(this.pos.x, Math.sin(g.time * .33) * 9, 1.2, dt), y, -50 + (a === 'punch' ? Math.sin(k * Math.PI) * 9 : 0)); G.position.copy(this.pos);
       G.rotation.set(a === 'stagger' ? Math.sin(k * Math.PI) * -.22 : 0, Math.PI + clamp((this.target.x - this.pos.x) * .018, -.35, .35), a === 'stagger' ? Math.sin(this.t * 9) * .05 * (1 - k) : 0);
     } else { this.travel += dt * (a === 'stagger' ? 5 : a === 'punch' ? 30 : 17); s.path(0, this.pos); if (a === 'defeat') G.position.y = -k * k * 45; else G.position.set(0, 0, 0); }
-    this.m.update(dt, s); g.rig.updateMatrixWorld(); for (const p of this.parts) g.rig.worldToLocal(p.object.getWorldPosition(p.pos));
+    s.next = this.next; s.shots = this.shots; this.m.update(dt, s); g.rig.updateMatrixWorld(); for (const p of this.parts) g.rig.worldToLocal(p.object.getWorldPosition(p.pos));
     if (a === 'defeat') this.defeating(dt); else if (STEPS.has(a)) this[a](dt, k); if (this.t < this.len || !this.on) return;
     if (a === 'defeat') return this.finish(); if (a === 'intro') g.bossReady();
     if (a === 'idle') { if (!g.playing) { this.t = 0; return; } const c = CYCLES[this.kind]; this.next = c[this.turn++ % c.length]; this.act('aim'); g.audio.play('warn', { vol: .6 }); } else if (a === 'aim') this.act(g.playing ? this.next : 'idle'); else this.act('idle');
@@ -66,5 +66,5 @@ export class Boss {
   trip(by) { const g = this.game; if (this.dead || this.s.action === 'intro') return; this.hp -= 10; g.bossScore(10, by); if (this.s.action !== 'stagger' && !(this.tripT > g.time)) { this.tripT = g.time + 12; this.act('stagger'); g.audio.play('bossRoar', { pitch: 1.2 }); } if (this.hp <= 0) this.defeat(); }
   defeat() { const g = this.game; this.hp = 0; this.dead = true; this.parts.forEach(p => p.dead = true); g.slow(.22, 1.4); this.act('defeat'); this.boom = 0; g.bossDown(this); }
   defeating(dt) { this.boom -= dt; if (this.boom <= 0) { const g = this.game, p = this.parts[Math.floor(Math.random() * this.parts.length)]; this.boom = .16; g.fx.explode(_c.copy(p.pos).add(_b.set(Math.random() * 8 - 4, Math.random() * 8 - 4, 3)), 3 + Math.random() * 4, 'boss'); g.audio.play('explode', { vol: .7, pitch: .8 }); g.shake(.5); } }
-  finish() { const g = this.game, p = this.pos.clone(); if (this.kind === 'mech') p.y = Math.max(p.y, -12); g.fx.explode(p, 24, 'boss'); g.audio.play('explodeBig', { pitch: .7 }); g.flash(.9, '#fff3dc'); g.shake(1); g.foes.eject(_a.copy(p).setY(0)); this.stop(); g.boss = null; g.bossGone = true; }
+  finish() { const g = this.game, p = this.pos.clone(); if (this.kind === 'mech') p.y = Math.max(p.y, -12); g.fx.explode(p, 24, 'boss'); g.audio.play('explodeBig', { pitch: .7 }); g.flash(.9, '#fff3dc'); g.shake(1); this.stop(); g.boss = null; g.bossGone = true; }
 }

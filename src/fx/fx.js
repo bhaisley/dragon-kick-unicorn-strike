@@ -48,7 +48,7 @@ export function createFX({ scene, rig, camera, quality = 1 } = {}) {
   const particles = createParticles(ctx), boom = createExplosions(ctx, particles), bolts = createBolts(ctx, particles), ribbons = createRibbons(ctx),
     jet = createJets(ctx);
   const pops = createPops(ctx), targets = createTargets(ctx), shields = createShields(ctx, particles), lines = createSpeedLines(ctx), live = []; let warmLeft = 4;
-  const add = o => { live.push(o); const d = o.dispose; o.dispose = () => { d?.(); live.splice(live.indexOf(o), 1); }; return o; };
+  const add = o => { live.push(o); const d = o.dispose; o.dispose = () => { const i = live.indexOf(o); if (i >= 0) { d?.(); live.splice(i, 1); } }; return o; };
 
   const fx = {
     root,
@@ -60,7 +60,7 @@ export function createFX({ scene, rig, camera, quality = 1 } = {}) {
       particles.flush(ctx.warm); boom.flush(ctx.warm); ctx.lights.update(dt);
       if (ctx.warm) for (const o of ctx.warmables) o.visible = true;
     },
-    burst: particles.burst, explode: boom.explode, shock: boom.shock, flash: boom.flash, pop: pops.pop, ribbon: ribbons.ribbon, jet, bolts, shield: shields.shield,
+    burst: particles.burst, explode: boom.explode, shock: boom.shock, flash: boom.flash, pop: pops.pop, prepareWords: pops.prepare, ribbon: ribbons.ribbon, jet, bolts, shield: shields.shield,
       speedLines: lines.speedLines, target: targets.target,
     rainbowBeam: () => add(createRainbowBeam(ctx, particles)), fireball: () => add(createFireball(ctx, particles)),
       enemyLaser: () => add(createEnemyLaser(ctx, particles)),
