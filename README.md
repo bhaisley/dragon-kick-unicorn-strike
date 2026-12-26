@@ -1,43 +1,99 @@
 # Dragon Kick Unicorn Strike
 
-A 3D flying karate game for one or two players. Yuki rides a unicorn, Preston rides a dragon, and their battle corgis Shuki and Taco ride along. Fly through the canyons by day and by night, kick robots out of the sky and beat the Mega Mech.
+## [▶ Play in your browser](https://bhaisley.github.io/dragon-kick-unicorn-strike/)
 
-It runs in the browser. Use a current version of Chrome, Edge, Safari or Firefox.
+Free, no install, one or two players · [Download the source](https://github.com/bhaisley/dragon-kick-unicorn-strike/archive/refs/heads/main.zip)
+
+Created by **Preston (age 8)** and **Yuki (age 4)**, with help from Dad. The kids came up with the heroes, their special moves and the flying battle corgis, and they shout the hi-yas themselves.
+
+[![Yuki on her unicorn and Preston on his dragon, with their battle corgis Shuki and Taco](docs/media/dragon-kick-unicorn-strike.webp)](https://bhaisley.github.io/dragon-kick-unicorn-strike/)
+
+The Octopus King has sent his robots into the canyons. Climb into the saddle, blast them out of the sky, leap off your ride to kick the big ones, and call your corgi when there are too many. Fly alone, or play side by side on a split screen.
+
+![Yuki and Preston facing the Mega Mech above the clouds at night](docs/media/mega-mech-night.webp)
+
+## The team
+
+| <img src="docs/media/yuki.webp" width="180" alt="Yuki"> | <img src="docs/media/preston.webp" width="180" alt="Preston"> | <img src="docs/media/shuki.webp" width="180" alt="Shuki"> | <img src="docs/media/taco.webp" width="180" alt="Taco"> |
+| :---: | :---: | :---: | :---: |
+| **Yuki** | **Preston** | **Shuki** | **Taco** |
+| Karate princess on a flying unicorn. Her magic stars find their own way. | Karate kid with tech gauntlets on a fire-breathing dragon. His bolts hit hard and his missiles chase. | Blue collar. Rides with Yuki. | Red collar. Rides with Preston. |
+
+| <img src="docs/media/unicorn.webp" width="140" alt="The unicorn"> | <img src="docs/media/dragon.webp" width="140" alt="The dragon"> | <img src="docs/media/octopus-king.webp" width="140" alt="The Octopus King"> |
+| :---: | :---: | :---: |
+| **The unicorn** carries Yuki | **The dragon** carries Preston | **The Octopus King** sits in the Mega Mech |
+
+- **Blaster Corn** is Yuki's special: a giant rainbow beam that sweeps the whole canyon.
+- **Dragon Fireball** is Preston's: he rolls it up in his hands, and the dragon shoots it.
+- **Dragon Kick Unicorn Strike** happens when both heroes use their specials at almost the same moment.
+- **Battle corgis** jump off with their rocket packs, fly in low and trip the robots.
+
+## Two flights
+
+| Day | Night |
+| --- | --- |
+| ![Flying through a red canyon with waterfalls by day](docs/media/canyon-day.webp) | ![The Robo Serpent coiling through the clouds at night](docs/media/robo-serpent-night.webp) |
+| Cherry trees, a red canyon full of waterfalls and a sea of clouds, from sunrise to sunset. The **Mega Mech** waits at the end. | Lanterns, glowing crystals and northern lights. First comes the **Robo Serpent**, then the Mega Mech is back. |
+
+Each stretch ends in a checkpoint. Every 80 stars earn an extra life. If you run out of lives, you have three continues, and each one costs half your score. Finish with an orange, purple or **black belt**, depending on how often you got hit.
+
+Choose **Easy** for little pilots, **Normal** for a real challenge, or **Hard** if you want to see how many shots fit in the air. In **Settings**, a hero can blast by themselves, so a small player only has to steer.
+
+[![The Mega Mech opens its reactor at sunset](docs/media/mega-mech-sunset.webp)](https://bhaisley.github.io/dragon-kick-unicorn-strike/)
+
+## Two players
+
+![Split screen with Yuki on the left and Preston on the right](docs/media/split-screen.webp)
+
+Share a keyboard, use two controllers, or mix both. The first controller to press a button plays Yuki and the second plays Preston. **View / Create** swaps them. If your partner falls, pick up a heart to bring them back.
 
 ## Controls
 
-| | Yuki | Preston | Xbox | PlayStation |
-|---|---|---|---|---|
-| Fly | W A S D | Arrow keys | Stick or d-pad | Stick or d-pad |
-| Blast | Space | Enter | A or RT | ✕ or R2 |
-| Karate | F | L | X | □ |
-| Special | G | K | Y | △ |
-| Corgi attack | E | J | B | ○ |
-| Pause | Esc | Esc | Menu | Options |
-| Swap controllers | | | View | Create |
+| Action | Yuki's keys | Preston's keys | Xbox | PlayStation |
+| --- | --- | --- | --- | --- |
+| Fly | W A S D | Arrow keys | Left stick or D-pad | Left stick or D-pad |
+| Blast | Space | Enter | A or RT | × Cross or R2 |
+| Karate | F | L | X | □ Square |
+| Special | G | K | Y | △ Triangle |
+| Corgi attack | E | J | B | ○ Circle |
+| Pause | Esc or P | Esc or P | Menu | Options |
+| Full screen | V | V | | |
 
-With one player, both sets of keys control the hero you picked. With two players the screen is split: the first controller plays Yuki and the second plays Preston.
+With one player, both sets of keys fly the hero you picked. Touch controls appear on phones and tablets.
 
-Specials: Yuki's **Blaster Corn** is a giant rainbow beam. Preston rolls a **Dragon Fireball** with his hands and the dragon shoots it. Use both at almost the same time for the **Dragon Kick Unicorn Strike**.
+Use a current version of Chrome, Edge, Safari or Firefox. The game picks the picture quality for your computer and lowers it by itself when things get slow. You can choose one in **Settings**.
 
-## Run it on your computer
+## Under the hood
+
+| ![Preston leaping off his dragon to kick a robot by the torii gate](docs/media/karate-kick.webp) | ![Yuki's Blaster Corn hitting the Mega Mech](docs/media/blaster-corn.webp) |
+| --- | --- |
+
+The pictures on this page are straight from the game. It runs on three.js with WebGPU, and on WebGL 2 where that is missing.
+
+- **Light:** photographed skies light every object, together with soft sun shadows, ambient occlusion, reflections, drifting fog, film-like tone mapping and bloom.
+- **Motion:** temporal anti-aliasing and motion blur from the real speed of every object.
+- **World:** the canyons, clouds, trees and castles are built by code while you fly. So are the robots and both bosses.
+- **Sound:** a hip-hop and K-pop soundtrack made for the game, and the kids' own voices.
+
+<details>
+<summary><strong>Run it on your computer</strong></summary>
+
+You need [Node.js](https://nodejs.org/).
 
 ```
-npm install
 npm start          # then open http://localhost:8080
-npm run single     # packs everything into dist/dragon-kick-unicorn-strike.html
-npm run sim        # plays the missions with bots, without graphics, to check the difficulty
+npm install        # only needed for the next line
+npm run single     # packs everything into one HTML file that runs offline
+npm run sim        # lets bots play every mission without graphics, to check the difficulty
 ```
 
-`npm install` is only needed for `npm run single` and `npm run vendor`.
-
-## How it is built
-
-- `src/engine.js`: rendering with three.js (WebGPU, or WebGL 2 where that is missing): image-based light, shadows, ambient occlusion, reflections, bloom, temporal anti-aliasing, motion blur, tone mapping, and quality levels that adapt to the computer.
-- `src/world/`: canyons, water, clouds, sky and the time of day.
-- `src/heroes/`, `src/enemies/`: characters, robots and bosses, built in code.
-- `src/fx/`, `src/audio/`: effects, and music and sounds.
+- `src/engine.js`: the rendering pipeline and its quality levels
+- `src/world/`: canyons, water, clouds, sky and the time of day
+- `src/heroes/`, `src/enemies/`: characters, robots and bosses
+- `src/fx/`, `src/audio/`: effects, music and sounds
 - `src/game/`: the rules. `level.js` holds the missions and is the place to change what appears when.
-- `src/ui/`: menus and displays. `src/input.js`: keyboard, controllers and touch.
+- `src/ui/`: menus and displays. `src/input.js`: keyboard, controllers and touch
 
-See [CREDITS.md](CREDITS.md) for work by others.
+</details>
+
+[Credits](CREDITS.md) for the work of others and for how the art and music were made.
