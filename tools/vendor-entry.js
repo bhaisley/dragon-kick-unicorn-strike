@@ -20,3 +20,4 @@ export { UltraHDRLoader } from 'three/examples/jsm/loaders/UltraHDRLoader.js';
 export { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 export { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 export { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+export { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';

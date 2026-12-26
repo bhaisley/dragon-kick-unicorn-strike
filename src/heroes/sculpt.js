@@ -10,7 +10,7 @@ const { uniform, float, vec3, vec4, texture, uv, dot, pow, max, min, mix, satura
 export async function loadModel(file, progress) {
   // When nothing has arrived for half a minute, the game starts with the model built in code
   let timer, stop; const late = new Promise((_, no) => { stop = no; }), more = () => { clearTimeout(timer); timer = setTimeout(stop, 30000, Error('stopped arriving')); }; more();
-  try { return await Promise.race([late, new THREE.GLTFLoader().loadAsync(globalThis.__ASSETS?.[file] ?? new URL('../../' + file, import.meta.url).href, e => { more(); progress?.(e.loaded, e.total); })]); } catch (e) { console.info('model not used: ' + file, e?.message ?? e); return null; } finally { clearTimeout(timer); }
+  try { return await Promise.race([late, new THREE.GLTFLoader().setMeshoptDecoder(THREE.MeshoptDecoder).loadAsync(globalThis.__ASSETS?.[file] ?? new URL('../../' + file, import.meta.url).href, e => { more(); progress?.(e.loaded, e.total); })]); } catch (e) { console.info('model not used: ' + file, e?.message ?? e); return null; } finally { clearTimeout(timer); }
 }
 
 // own: the colours the model was painted with, as the dress-up screen lists them. Mounts have no lamps in their paint, but gold that lights up with the magic.
@@ -22,12 +22,13 @@ function paint(src, own, mount) {
   // The paint keeps to clear groups of colour: white cloth, warm skin, dark brown hair, cyan lights
   const hi = max(t.r, max(t.g, t.b)), lo = min(t.r, min(t.g, t.b)), sat = hi.sub(lo).div(hi.max(.001)), warm = smoothstep(.02, .3, t.r.sub(t.b).div(hi.max(.001)));
   if (!src.map) m.name = 'plain'; const cloth = smoothstep(.36, .5, lo).mul(float(1).sub(smoothstep(.12, .25, sat))), hair = warm.mul(float(1).sub(smoothstep(.1, .2, hi))), skin = warm.mul(smoothstep(.2, .34, hi)).mul(smoothstep(.2, .35, sat));
-  const lamp = mount ? warm.mul(smoothstep(.35, .55, sat)).mul(smoothstep(.3, .5, t.g)) : smoothstep(.12, .4, min(t.g, t.b).sub(t.r)), hide = mount === 'white' ? cloth : saturate(t.r.sub(max(t.g, t.b).mul(1.6)).mul(6));
-  if (mount) light.value = 0; m.colorNode = mount ? vec4(t.mul(mix(vec3(1), tint.mount, hide)), 1) : vec4(t.mul(mix(vec3(1), tint.outfit, cloth)).mul(mix(vec3(1), tint.hair, hair)).mul(mix(vec3(1), tint.skin, skin)), 1);
+  const lamp = mount ? warm.mul(smoothstep(.35, .55, sat)).mul(smoothstep(.3, .5, t.g)) : smoothstep(.12, .4, min(t.g, t.b).sub(t.r)), hide = mount === 'white' ? cloth : smoothstep(.2, .1, t.g.div(t.r.max(.001))).mul(smoothstep(.5, .75, sat)), swap = uniform(0);
+  // Red scales take on a new colour by their brightness, because red paint has no blue or green to make stronger. Orange wings and golden horns stay as they are.
+  if (mount) light.value = 0; m.colorNode = mount === 'red' ? vec4(mix(t, tint.mount.mul(t.r.mul(1.9)), hide.mul(swap)), 1) : mount ? vec4(t.mul(mix(vec3(1), tint.mount, hide)), 1) : vec4(t.mul(mix(vec3(1), tint.outfit, cloth)).mul(mix(vec3(1), tint.hair, hair)).mul(mix(vec3(1), tint.skin, skin)), 1);
   const fres = pow(saturate(float(1).sub(dot(normalView, positionViewDirection))), 3);
-  m.emissiveNode = G.rimColor.mul(fres).mul(.14).add(vec3(1, .95, .9).mul(flash.mul(2.5))).add(t.mul(lamp).mul(light));
+  m.emissiveNode = G.rimColor.mul(fres).mul(.14).add(vec3(1, .95, .9).mul(flash.mul(2.5))).add(t.mul(lamp).mul(light)); if (mount && src.emissiveMap) m.emissiveNode = m.emissiveNode.add(texture(src.emissiveMap, uv()).rgb.mul(vec3(src.emissive.r, src.emissive.g, src.emissive.b)).mul(light.add(src.emissiveIntensity)));     // lamps with a glow of their own
   const a = new THREE.Color(), b = new THREE.Color();
-  m.userData = { flash, light, look(part, css) { if (!css || !tint[part] || !own?.[part] || !src.map && part !== 'hair') return; a.set(css); b.set(own[part]); tint[part].value.setRGB(Math.min(12, a.r / Math.max(.004, b.r)), Math.min(12, a.g / Math.max(.004, b.g)), Math.min(12, a.b / Math.max(.004, b.b))); } };
+  m.userData = { flash, light, look(part, css) { if (!css || !tint[part] || !own?.[part] || !src.map && part !== 'hair') return; a.set(css); b.set(own[part]); if (mount === 'red') { tint.mount.value.copy(a); swap.value = +(css.toLowerCase() !== own.mount); return; } tint[part].value.setRGB(Math.min(12, a.r / Math.max(.004, b.r)), Math.min(12, a.g / Math.max(.004, b.g)), Math.min(12, a.b / Math.max(.004, b.b))); } };
   return m;
 }
 
