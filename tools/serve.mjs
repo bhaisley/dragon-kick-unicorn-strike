@@ -7,7 +7,7 @@ export function serve(port = 0) {
     const s = http.createServer((q, r) => {
       const p = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); const f = p.endsWith(path.sep) ? p + 'index.html' : p;
       if (!f.startsWith(root)) { r.writeHead(403); return r.end(); }
-      fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end('not found'); } r.writeHead(200, { 'content-type': types[f.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
+      fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end('not found'); } r.writeHead(200, { 'content-type': types[f.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-store', 'content-length': d.length }); r.end(d); });
     }).listen(port, () => res(s));
   });
 }

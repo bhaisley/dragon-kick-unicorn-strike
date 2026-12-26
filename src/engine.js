@@ -210,6 +210,17 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
     // Between flights a slower tier may go up again, if the picture has been fluent
     renew() { const i = ORDER.indexOf(name); if (autoOn && !size && i < 2 && calm >= 0 && !late) setQuality(ORDER[i + 1]); },
     get auto() { return autoOn; }, set auto(v) { autoOn = v; },
+    // Builds the shaders of everything visible side by side, where drawing would build them one after the other. Windows needs long for each.
+    // Whatever this leaves out, or cannot do, is built by the next picture as usual.
+    // Only worth it where the browser can do several at once: with Chrome's and Edge's WebGPU drawing is as quick, and Firefox has WebGL 2 programs built one by one.
+    parallel: !webgpu && !!renderer.backend.parallel,
+    async prepare(progress = () => {}) {
+      scene.updateMatrixWorld(); const own = Object.hasOwn(renderer, 'compileAsync'), was = renderer.compileAsync, list = views.slice(0, split ? 2 : 1).flatMap(v => v.passes.filter(p => p.scene === scene && p.compileAsync).map(p => [v, p])); let i = 0, moved = performance.now();
+      renderer.compileAsync = (s, c) => was.call(renderer, s, c, null, e => { moved = performance.now(); progress((i + e.loaded / e.total) / list.length); });
+      const work = (async () => { for (const [v, p] of list) { if (webgpu && split) renderer.setCanvasTarget(v.target); await p.compileAsync(renderer); i++; } })().catch(e => console.warn('Preparing the shaders: ' + e.message));
+      let timer; await Promise.race([work, new Promise(done => { timer = setInterval(() => { if (performance.now() - moved > 45000) done(); }, 1000); })]); clearInterval(timer);
+      if (own) renderer.compileAsync = was; else delete renderer.compileAsync; if (webgpu) renderer.setCanvasTarget(views[0].target);
+    },
     // dt: game seconds (for time), real: wall-clock milliseconds since the last frame (for quality control)
     render(dt, real = 16) {
       govern(real); scene.updateMatrixWorld(); t += dt; G.time.value = t; blurScale.value = clamp(.34 * (1 / 60) / Math.max(dt, 1 / 240), 0, 2);

@@ -9,7 +9,7 @@ import { createFX } from './fx/fx.js';
 import { createAudio } from './audio/audio.js';
 import { createUI } from './ui/ui.js';
 import { createInput } from './input.js';
-import { createFullscreen } from './fullscreen.js';
+import { createFullscreen } from './bigscreen.js';
 import { createYuki } from './heroes/yuki.js';
 import { createPreston } from './heroes/preston.js';
 import { FILL, brighten, createSculpt, dress, dressMount, dressPup, loadModel } from './heroes/sculpt.js';
@@ -62,7 +62,7 @@ function about() {
   return `Browser: ${name ? name[1].replace('Version', 'Safari').replace('Edg', 'Edge') + ' ' + name[2] : u} (${os})\nDrawing: ${!engine ? 'not started' : engine.webgpu ? 'WebGPU' : 'WebGL 2'}\nGraphics card: ${card || 'unknown'}\nStep: ${window.READY ? 'game' : Math.round(at * 100) + ' %'}`;
 }
 let at = 0;
-function trouble(title, text, why = '') { const f = $('#fail'); f.querySelector('h1').textContent = title; f.querySelector('div').textContent = text; f.querySelector('pre').textContent = [why, about()].filter(Boolean).join('\n'); f.hidden = false; $('#ui').hidden = true; }
+function trouble(title, text, why = '') { $('#hello')?.remove(); const f = $('#fail'); f.querySelector('h1').textContent = title; f.querySelector('div').textContent = text; f.querySelector('pre').textContent = [why, about()].filter(Boolean).join('\n'); f.hidden = false; $('#ui').hidden = true; }
 // Firefox draws with WebGL 2: its WebGPU is young and showed only a blue screen on some computers. Elsewhere WebGPU draws best. A browser whose WebGPU cannot draw the game (or never answers) gets WebGL 2 from then on, until the browser is updated.
 const simple = () => { if (/firefox/i.test(navigator.userAgent) && !Q.has('webgpu')) return true; try { return localStorage.getItem('dk-webgl') === navigator.userAgent; } catch { return false; } };
 function simpler(why) { if (Q.has('gl') || Q.has('webgpu') || simple() || game?.screen === 'play') return; console.warn('Drawing with WebGL 2 instead: ' + why); try { localStorage.setItem('dk-webgl', navigator.userAgent); } catch { return; } if (simple()) location.reload(); }
@@ -72,6 +72,8 @@ function check() {
   if (looks >= 5 || shown !== 'title' || document.hidden || ++check.n % 20) return; looks++; let lo = 255, hi = 0; try { sight.clearRect(0, 0, 16, 9); sight.drawImage($('#view'), 0, 0, 16, 9); const d = sight.getImageData(0, 0, 16, 9).data; for (let i = 0; i < d.length; i += 4) { const v = d[i] * d[i + 3] / 255; lo = Math.min(lo, v); hi = Math.max(hi, v); } } catch { return; }
   if (hi - lo > 6) { looks = 9; return; } if (++flat < 5) return; if (engine.webgpu) simpler('the picture stays empty'); if (!engine.webgpu || Q.has('webgpu')) trouble('No picture', 'Your browser runs the game but shows no picture. Try Chrome or Edge, or turn on graphics acceleration in the settings of this browser.');
 } check.n = 0;
+// The page starts with a title picture of its own (index.html), which makes way once the same picture is there in the game's own page
+function hideHello() { const hello = $('#hello'); if (!hello) return; const go = () => { hello.classList.add('gone'); setTimeout(() => hello.remove(), 600); }; Promise.race([Promise.allSettled([...document.querySelectorAll('#ui .loading img')].map(i => i.decode())), new Promise(done => setTimeout(done, 8000))]).then(go); }
 async function boot() {
   input = createInput(); input.swapped = kept('swapped'); input.onhit = hero => { if (shown === 'title') ui.hop(hero); }; audio = createAudio(); full = createFullscreen({
     // `chosen` is false when the browser left full screen by itself (Esc). That pauses a flight, and the next visit still starts in full screen.
@@ -80,9 +82,9 @@ async function boot() {
     locked: () => game?.screen === 'play' && !paused,
     onwait() { ui.note('Press V for full screen'); },
   });
-  ui = createUI($('#ui'), callbacks, { full: full.can }); Object.assign(settings, ui.settings); await ui.ready; ui.show('loading'); ui.loading(.02, '');
+  ui = createUI($('#ui'), callbacks, { full: full.can }); Object.assign(settings, ui.settings); await ui.ready; ui.show('loading'); ui.loading(.02, ''); hideHello();
   // A first start can be slow, because the graphics card prepares every effect. Say so, with the facts for whoever helps.
-  const begun = performance.now(); let word = null; const patience = () => { if (performance.now() - begun < 12000) return; if (!word) { word = document.createElement('pre'); word.style.cssText = 'position:absolute;left:0;right:0;bottom:10px;margin:0;text-align:center;font:600 13px/1.4 system-ui;text-shadow:0 1px 3px #000;z-index:20;pointer-events:none'; $('#ui').append(word); } word.textContent = `The first start can take a minute or two. Please wait.\n${about().replaceAll('\n', '   ')}`; }, watch = setInterval(() => { if (!window.READY) return patience(); clearInterval(watch); word?.remove(); }, 1000);
+  const begun = performance.now(); let word = null; const patience = () => { if (performance.now() - begun < 12000) return; if (!word) { word = document.createElement('pre'); word.style.cssText = 'position:absolute;left:0;right:0;bottom:10px;margin:0;padding:0 20px;white-space:pre-wrap;text-align:center;font:600 13px/1.4 system-ui;text-shadow:0 1px 3px #000;z-index:20;pointer-events:none'; $('#ui').append(word); } word.textContent = `The first start can take a minute or two. Please wait.\n${about().replaceAll('\n', '   ')}`; }, watch = setInterval(() => { if (!window.READY) return patience(); clearInterval(watch); word?.remove(); }, 1000);
   const step = async (p, f) => { at = p; ui.loading(p, ''); patience(); await nextFrame(); const t = performance.now(), r = await f(); console.debug(`boot ${p}: ${Math.round(performance.now() - t)} ms`); return r; };
   const slow = setTimeout(() => simpler('WebGPU did not answer'), 20000);
   engine = await step(.06, () => { const q = Q.get('q') ?? settings.quality; return createEngine({ canvas: $('#view'), quality: q === 'auto' ? 'high' : q, auto: q === 'auto', forceWebGL: Q.has('gl') || simple(), dpr: +Q.get('dpr') || undefined }); });
@@ -93,14 +95,17 @@ async function boot() {
     const f = $('#fail'); f.querySelector('h1').textContent = 'The picture stopped'; f.querySelector('div').textContent = 'Press any key or tap the screen to start again.'; f.querySelector('pre').textContent = info.message ?? ''; f.hidden = false; $('#ui').hidden = true;
     for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => location.reload(), { once: true });
   };
-  const arriving = Object.fromEntries(Object.entries(SCULPTS).map(([id, [file]]) => [id, Q.has('plain') ? null : loadModel(file)]));
+  // The bar follows the megabytes of the models, which are most of the download
+  const got = {}, megabytes = () => { const l = Object.values(got), sum = i => l.reduce((a, x) => a + x[i], 0); return l.length === Object.values(SCULPTS).length && l.every(x => x[1]) ? [sum(0), sum(1)] : null; };
+  const arriving = Object.fromEntries(Object.entries(SCULPTS).map(([id, [file]]) => [id, Q.has('plain') ? null : loadModel(file, (n, all) => { got[id] = [n, all]; })]));
   const rail = new Rail(1), rig = new THREE.Group(); engine.scene.add(rig);
   const fx = await step(.16, () => createFX({ scene: engine.scene, rig, camera: engine.camera }));
   const models = {};
   models.yuki = await step(.24, () => createYuki()); models.preston = await step(.36, () => createPreston());
   for (const [k, p] of [['pupBlue', CONFIG.pups.blue], ['pupRed', CONFIG.pups.red]]) models[k] = await step(.46, () => createCorgi({ collar: p.collar, blaze: p.blaze }));
+  const follow = setInterval(() => { const m = megabytes(); if (m && m[0] <= m[1]) ui.loading(at = .46 + .08 * m[0] / m[1], `Loading ${(m[0] / 1e6).toFixed(0)} of ${(m[1] / 1e6).toFixed(0)} MB`); }, 250);
   for (const id in SCULPTS) { const g = Q.has('plain') ? null : await arriving[id]; if (g) id === 'unicorn' ? dressMount(models.yuki, g, SCULPTS[id][1]) : id.startsWith('pup') ? dressPup(models[id], g) : dress(models[id], createSculpt(g, SCULPTS[id][1])); }
-  for (const m of Object.values(models)) brighten(m.group);
+  clearInterval(follow); for (const m of Object.values(models)) brighten(m.group);
   const world = await step(.54, () => createWorld({ engine, rail })); await step(.7, () => texturesReady());
   // The lower picture settings use fewer particles, simpler explosions and thinner clouds
   const detail = () => { fx.setQuality({ medium: .6, low: .3 }[engine.tier] ?? 1); world.setDetail(engine.tier); }; detail(); engine.onquality = () => { detail(); fx.warm(); };
@@ -111,8 +116,9 @@ async function boot() {
   const fit = () => engine.resize(innerWidth, innerHeight); engine.onresize = () => { idle = 0; }; addEventListener('resize', fit); fit();
   try { await document.fonts.load('400 40px "Dela Gothic One"', 'POW!'); } catch { /* drawn in another font */ } fx.prepareWords(engine.renderer, COMIC);
   // Draw every robot, boss and effect once behind the loading screen, so nothing stutters the first time it shows up
-  world.setMission('day', 1); world.setTime(.45); await step(.76, () => game.warm(true)); game.update(1 / 60); let hide = showAll(engine.scene); await step(.8, () => engine.render(1 / 60, 16)); hide();
-  engine.setSplit(true); game.update(1 / 60); hide = showAll(engine.scene); await step(.9, () => engine.render(1 / 60, 16)); hide(); engine.setSplit(false); game.warm(false); await step(.97, () => { game.update(1 / 60); engine.render(1 / 60, 16); });
+  const shaders = (from, to) => Q.has('dry') || Q.has('serial') || !(Q.has('parallel') || engine.parallel) ? null : engine.prepare(p => ui.loading(at = from + (to - from) * p, ''));
+  world.setMission('day', 1); world.setTime(.45); await step(.76, () => game.warm(true)); game.update(1 / 60); let hide = showAll(engine.scene); await step(.78, () => shaders(.78, .85)); await step(.85, () => engine.render(1 / 60, 16)); hide();
+  engine.setSplit(true); game.update(1 / 60); hide = showAll(engine.scene); await step(.88, () => shaders(.88, .94)); await step(.94, () => engine.render(1 / 60, 16)); hide(); engine.setSplit(false); game.warm(false); await step(.97, () => { game.update(1 / 60); engine.render(1 / 60, 16); });
   for (let i = 0; i < 2; i++) await nextFrame(); ui.loading(1, ''); addEventListener('pointerdown', () => { audio.unlock(); hello(); }); addEventListener('keydown', () => audio.unlock());
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!Q.has('bot') && !full.busy) pause(); });
   show('title'); window.READY = true; if (Q.has('manual')) return; let was = performance.now(); engine.renderer.setAnimationLoop(now => { const ms = now - was; was = now; frame(ms / 1000, ms); });

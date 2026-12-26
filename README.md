@@ -87,6 +87,7 @@ npm run single     # packs everything into one HTML file that runs offline
 npm run sim        # lets bots play every mission without graphics, to check the difficulty
 ```
 
+- `game.js`: everything under `src/` in one file for the online version, made by `npm run build`. Change `src/`, not this file.
 - `src/engine.js`: the rendering pipeline and its quality levels
 - `src/world/`: canyons, water, clouds, sky and the time of day
 - `src/heroes/`, `src/enemies/`: characters, robots and bosses
