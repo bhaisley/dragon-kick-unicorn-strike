@@ -317,5 +317,5 @@ function level() {
   k.hits(0, 'x.x.x.X.........', 'clap', .9); k.hits(0, '......X.........', 'kick', .9); return s;
 }
 
-export const SONGS = { menu, fly, battle, night, boss, victory };
+export const SONGS = { menu, fly, battle, battleWords: battle, night, boss, victory };
 export const STINGERS = { victory: () => victory({ sting: true }), boss: bossSting, gameOver, start, level };

@@ -14,8 +14,9 @@ async function toBuffer({ l, r }) {
 
 // jobs: names in the order to prepare them. keepSongs: how many music loops to hold (each takes about 30 MB);
 // on small devices the ones used longest ago are dropped and made again when needed.
-export function createStudio({ jobs, workers = (navigator.hardwareConcurrency || 4) >= 8 ? 2 : 1, keepSongs = 99, onReady }) {
-  let songs = 0; const plan = jobs.filter(n => !n.startsWith('music:') || ++songs <= keepSongs), queue = [...plan], buffers = new Map(), waiting = new Map(), busy = new Set(), files = new Set(); let pool = [], slicing = false, made = 0;
+// known: resolves with the names that come from files. Those are not synthesised, unless their file fails (see `missed`).
+export function createStudio({ jobs, known = null, workers = (navigator.hardwareConcurrency || 4) >= 8 ? 2 : 1, keepSongs = 99, onReady }) {
+  let songs = 0; const plan = jobs.filter(n => !n.startsWith('music:') || ++songs <= keepSongs), queue = [...plan], buffers = new Map(), waiting = new Map(), busy = new Set(), files = new Set(), coming = new Set(); let started = false, pool = [], slicing = false, made = 0;
 
   function settle(name, buffer) { waiting.get(name)?.forEach(f => f(buffer)); waiting.delete(name); }
   async function done(name, clip) {
@@ -24,6 +25,7 @@ export function createStudio({ jobs, workers = (navigator.hardwareConcurrency ||
     made++; onReady?.(name, Math.min(1, made / plan.length)); settle(name, buffers.get(name) || null); feed();
   }
   function feed() {
+    if (!started) return;
     if (!pool.length) { slice(); return; }
     for (const w of pool) while (w.jobs.length < 2 && queue.length) { const name = queue.shift(); busy.add(name); w.jobs.push(name); w.postMessage(name); }
   }
@@ -43,7 +45,7 @@ export function createStudio({ jobs, workers = (navigator.hardwareConcurrency ||
       w.onerror = e => { e.preventDefault?.(); lose(w); }; pool.push(w);
     }
   } catch { pool = []; }
-  setTimeout(feed);
+  Promise.resolve(known).then(names => { for (const n of names ?? []) { coming.add(n); const i = queue.indexOf(n); if (i >= 0) queue.splice(i, 1); } }, () => { }).then(() => setTimeout(() => { started = true; feed(); }));
 
   return {
     buffers,
@@ -51,9 +53,11 @@ export function createStudio({ jobs, workers = (navigator.hardwareConcurrency ||
     // Resolves with the buffer, and moves the job to the front of the queue. Null if it cannot be made.
     want(name) {
       if (buffers.has(name)) { const b = buffers.get(name); buffers.delete(name); buffers.set(name, b); return Promise.resolve(b); }       // most recently used last
-      const i = queue.indexOf(name); if (i >= 0) queue.splice(i, 1); if (!busy.has(name)) queue.unshift(name); const p = new Promise(r => { waiting.set(name, [...(waiting.get(name) || []), r]); }); feed(); return p;
+      const i = queue.indexOf(name); if (i >= 0) queue.splice(i, 1); if (!busy.has(name) && !coming.has(name)) queue.unshift(name); const p = new Promise(r => { waiting.set(name, [...(waiting.get(name) || []), r]); }); feed(); return p;
     },
     // A file replaces the synthesised version, now or later.
-    replace(name, buffer) { files.add(name); buffers.set(name, buffer); const i = queue.indexOf(name); if (i >= 0) { queue.splice(i, 1); made++; onReady?.(name, Math.min(1, made / plan.length)); } settle(name, buffer); },
+    replace(name, buffer) { files.add(name); buffers.set(name, buffer); const i = queue.indexOf(name), due = coming.delete(name) && plan.includes(name); if (i >= 0) queue.splice(i, 1); if (i >= 0 || due) { made++; onReady?.(name, Math.min(1, made / plan.length)); } settle(name, buffer); },
+    // The file did not arrive: make the sound after all.
+    missed(name) { if (!coming.delete(name)) return; if (waiting.has(name)) queue.unshift(name); else if (plan.includes(name)) queue.push(name); feed(); },
   };
 }

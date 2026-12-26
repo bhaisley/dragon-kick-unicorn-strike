@@ -24,11 +24,11 @@ function* dayBoss(g) { yield 1; g.pick('gem', 0, 0); yield 3; g.startBoss('mech'
 function* nightOne(g) {
   yield 1.2; g.radio(g.talker(), "Let's go!", { clip: 'start', force: true }); yield 1.4; g.ui.announce('Night Adventure', { kind: 'level' }); g.starTrail(8, 0, 0, 'wave'); yield 3.5;
   g.teach('blast'); g.foes.group('jelly', 5, 'snake', { z: -32, lag: .5 }); yield 5; g.foes.group('bird', 6, 'sweep', { y: 1, lag: .32, side: 1 }); g.foes.group('bird', 6, 'sweep', { y: -2, lag: .32, side: -1, delay: 1 }); yield 'clear';
-  g.audio.music('night'); g.teach('karate'); g.foes.group('crab', 4, 'line', { y: .5, z: -30, gap: 6 }); yield 5; g.foes.group('spinner', 5, 'dive', { gap: 4.5 }); yield 'clear'; g.pick('heart', 0, 0); g.rings([[0, 0], [-4, 2], [-6, 3], [0, 0], [5, -2], [6, -3]]); yield 7;
+  g.audio.music('battle'); g.teach('karate'); g.foes.group('crab', 4, 'line', { y: .5, z: -30, gap: 6 }); yield 5; g.foes.group('spinner', 5, 'dive', { gap: 4.5 }); yield 'clear'; g.pick('heart', 0, 0); g.rings([[0, 0], [-4, 2], [-6, 3], [0, 0], [5, -2], [6, -3]]); yield 7;
   g.teach('pup'); g.foes.group('drone', 8, 'ring', { y: .5, z: -34, gap: 3.6 }); g.foes.spawn('mech', 'mech', { x: 0, y: 0, z: -36, stay: 36, delay: 3 }); yield 'clear'; yield 'clear'; g.pick('gem', 0, 2);
   g.foes.group('spinner', 6, 'dive', { gap: 3.8 }); yield 2; g.foes.group('jelly', 5, 'line', { y: 1, z: -32, gap: 5 }); yield 'clear'; g.starTrail(10, 0, 0, 'wave'); yield 4;
 }
-function* nightSerpent(g) { yield 1.5; g.startBoss('serpent', 850); yield* helpers(g, 'bird'); g.foes.clear(); g.audio.music('night'); g.pick('heart', -3, 0); g.pick('heart', 3, 0); g.starTrail(12, 0, 1, 'wave'); yield 4; }
+function* nightSerpent(g) { yield 1.5; g.startBoss('serpent', 850); yield* helpers(g, 'bird'); g.foes.clear(); g.audio.music('battleWords'); g.pick('heart', -3, 0); g.pick('heart', 3, 0); g.starTrail(12, 0, 1, 'wave'); yield 4; }
 function* nightTwo(g) {
   g.foes.group('crab', 4, 'ring', { y: 0, z: -28, gap: 4 }); g.foes.group('bird', 6, 'sweep', { y: 3, lag: .35, side: 1, delay: 2 }); yield 'clear';
   g.foes.group('spinner', 6, 'dive', { gap: 4 }); g.foes.group('jelly', 4, 'line', { y: 2, z: -34, gap: 6, delay: 2 }); yield 'clear'; g.rings([[5, 0], [0, 2], [-5, 0], [0, -2]]); g.pick('gem', -5, 1); yield 6;
@@ -44,6 +44,6 @@ function* helpers(g, type) {
 
 // sky: [time of day at the start, at the end, seconds to get there]. See world.setTime for the scale.
 export const MISSIONS = {
-  day:   { seed: 1, sections: [dayOne, dayTwo, dayBoss], music: ['fly', 'battle', 'battle'], sky: [[.2, .3, 70], [.3, .43, 80], [.43, .52, 80]] },
-  night: { seed: 2, sections: [nightOne, nightSerpent, nightTwo, nightBoss], music: ['fly', 'battle', 'battle', 'battle'], sky: [[.6, .72, 60], [.72, .78, 60], [.78, .82, 70], [.82, .88, 80]] },
+  day:   { seed: 1, sections: [dayOne, dayTwo, dayBoss], music: ['fly', 'battleWords', 'battle'], sky: [[.2, .3, 70], [.3, .43, 80], [.43, .52, 80]] },
+  night: { seed: 2, sections: [nightOne, nightSerpent, nightTwo, nightBoss], music: ['fly', 'battle', 'battleWords', 'battle'], sky: [[.6, .72, 60], [.72, .78, 60], [.78, .82, 70], [.82, .88, 80]] },
 };

@@ -28,15 +28,18 @@ const smallDevice = () => (navigator.deviceMemory || 8) <= 4 || (navigator.maxTo
 // The single-file build embeds its assets in __ASSETS.
 const asset = p => globalThis.__ASSETS ? globalThis.__ASSETS[p] : new URL('../../' + p, import.meta.url).href;
 
-export function createAudio({ context = null, manifest = 'assets/audio/manifest.json', workers } = {}) {
+export function createAudio({ context = null, manifest = 'assets/audio/manifest.json?v=fcac1d3d', workers } = {}) {
   let ctx = null, out = null, muted = false, unlocked = false, key = 0, wanted = null, current = null, previous = null, spoken = 0, bestVoice = null;
   const volume = { ...DEFAULTS }, voices = [], last = {}, info = {}, resumeAt = {}, fileTakes = {}, duckState = { depth: 0, until: 0 }, ladder = { n: 0, t: -9 };
 
   // Everything to prepare, most wanted first.
   const takes = names => names.flatMap(n => Array.from({ length: SOUNDS[n].v }, (_, v) => `sfx:${n}:${v}`)), menuSounds = ['select', 'confirm', 'back'];
   const jobs = ['ir', ...takes(menuSounds), 'music:menu', ...takes(Object.keys(SOUNDS).filter(n => !menuSounds.includes(n))), 'sting:start', 'music:fly', 'music:battle',
-    'sting:level', 'sting:boss', 'music:boss', 'sting:victory', 'sting:gameOver', 'music:victory', 'music:night'];
-  const studio = createStudio({ jobs, workers, keepSongs: !context && smallDevice() ? 3 : 99, onReady(name, p) {
+    'sting:level', 'sting:boss', 'music:boss', 'sting:victory', 'sting:gameOver', 'music:victory'];
+  const list = (async () => { const url = manifest && asset(manifest); return url ? (await fetch(url)).json() : {}; })().catch(() => ({}));
+  const takesOf = (n, files) => Math.max(SOUNDS[n].v, files.length);
+  const known = list.then(l => [...['music', 'sting'].flatMap(k => Object.keys(l[k] || {}).map(n => `${k}:${n}`)), ...Object.entries(l.sfx || {}).flatMap(([n, files]) => SOUNDS[n] && files.length ? Array.from({ length: takesOf(n, files) }, (_, v) => `sfx:${n}:${v}`) : [])]);
+  const studio = createStudio({ jobs, known, workers, keepSongs: !context && smallDevice() ? 3 : 99, onReady(name, p) {
     const [kind, id] = name.split(':'); if (kind === 'ir') room(); else if (kind === 'music') facts(kind, id);
     api.onProgress?.(p);
   } });
@@ -93,7 +96,7 @@ export function createAudio({ context = null, manifest = 'assets/audio/manifest.
     g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(1, when + (current ? .03 : Math.min(.6, fade))); src.start(when, offset);
     if (current) stopTrack(current, when, fade);
     previous = current; key = f.root;
-    current = { name, src, gain: g, start: when, zero: when - offset + f.from, from: f.from, loop: f.to - f.from, bpm: f.bpm };     // zero: when bar 1 of the loop was or would have been
+    current = { name, src, gain: g, start: when, zero: when - offset + f.from, from: f.from, loop: f.to - f.from, bpm: f.bpm, sung: f.sung };     // zero: when bar 1 of the loop was or would have been
   }
 
   // ---------------------------------------------------------------- effects
@@ -193,7 +196,7 @@ export function createAudio({ context = null, manifest = 'assets/audio/manifest.
       if (now - (said[name] ?? -99) < (shout ? .5 : 4) || (shout && busy && now < busy.end)) return true;
       if (busy && !busy.v.over) release(busy.v, .06);
       said[name] = now; talking[who] = { end: now + b.duration, v: voice(b, { gain: vol * 1.1 * volume.voice, rate: 1 + (Math.random() - .5) * .05, verb: .06, name: 'clip', pri: 9 }) };
-      dip(shout ? .15 : .38, b.duration); try { globalThis.speechSynthesis?.cancel(); } catch { } spoken = performance.now(); return true;
+      dip((shout ? .15 : .38) + (current?.sung ? .15 : 0), b.duration); try { globalThis.speechSynthesis?.cancel(); } catch { } spoken = performance.now(); return true;
     },
 
     // Speak a short line. who: yuki, preston, pup, boss or announcer. Lines that come too fast are skipped.
@@ -220,28 +223,30 @@ export function createAudio({ context = null, manifest = 'assets/audio/manifest.
   };
 
   // Files listed in the manifest replace synthesised sounds, as soon as they have loaded:
-  //   { "music": { "menu": "menu.mp3", "boss": { "file": "boss.mp3", "bpm": 130, "root": 7, "loopStart": 8, "loopEnd": 68, "gain": 0 } },
+  //   { "music": { "menu": "menu.mp3", "boss": { "file": "boss.mp3", "bpm": 130, "root": 7, "loopStart": 8, "loopEnd": 68, "gain": 0, "lufs": -16, "words": true } },
   //     "sting": { ... }, "sfx": { "kick": ["kick1.mp3", "kick2.mp3"] } }
   // A piece with "loop": false plays once, then the menu music comes back. root is the major key in semitones above C (A minor counts as C). What comes before loopStart plays once.
   // Files are brought to the loudness of the built-in sounds; gain (dB) adjusts that.
+  // "lufs" in the manifest saves measuring a whole song. The songs come three at a time, the first ones needed first.
   async function loadFiles() {
-    const url = asset(manifest); if (!url) return; const list = await (await fetch(url)).json(), folder = manifest.replace(/[^/]*$/, '');
-    const load = async (file, done) => {
+    const files = await list, folder = manifest.replace(/[^/]*$/, ''), tasks = [];
+    const load = async (file, lufs, done, names = []) => {
       try {
-        const b = await new OfflineAudioContext(2, 1, SR).decodeAudioData(await (await fetch(asset(folder + file))).arrayBuffer());
-        const g = loudness({ l: b.getChannelData(0), r: b.getChannelData(b.numberOfChannels - 1), n: b.length }, {}); let s, t = performance.now();
-        while (!(s = g.next()).done) if (performance.now() - t > 4) { await new Promise(r => setTimeout(r)); t = performance.now(); }
-        b.fromFile = true; done(b, s.value);
-      } catch (e) { console.warn('audio file ' + file, e); }
+        const b = await new OfflineAudioContext(2, 1, SR).decodeAudioData(await (await fetch(asset(folder + file))).arrayBuffer()); let loud = { lufs };
+        if (lufs === undefined) { const g = loudness({ l: b.getChannelData(0), r: b.getChannelData(b.numberOfChannels - 1), n: b.length }, {}); let s, t = performance.now(); while (!(s = g.next()).done) if (performance.now() - t > 4) { await new Promise(r => setTimeout(r)); t = performance.now(); } loud = s.value; }
+        b.fromFile = true; done(b, loud);
+      } catch (e) { console.warn('audio file ' + file, e); names.forEach(n => studio.missed(n)); }
     };
-    for (const [kind, known] of [['music', SONGS], ['sting', STINGERS]]) for (const [n, x] of Object.entries(list[kind] || {})) if (known[n]) load(x.file || x, (b, loud) => {
-      const f = facts(kind, n); info[kind + ':' + n] = { bpm: x.bpm || f.bpm, root: x.root ?? f.root, from: x.loopStart || 0, start: x.start || 0, once: x.loop === false, to: x.loopEnd || b.duration, gain: db(-17.5 - loud.lufs + (x.gain || 0)) }; studio.replace(`${kind}:${n}`, b);
-    });
-    for (const [n, file] of Object.entries(list.voice || {})) load(file, b => { clips[n] = b; });
-    for (const [n, files] of Object.entries(list.sfx || {})) if (SOUNDS[n] && files.length) {
-      const takes = Math.max(SOUNDS[n].v, files.length); fileTakes[n] = takes;
-      files.forEach((file, i) => load(file, (b, loud) => { b.level = Math.min(4, db(-10 - loud.max)); for (let v = i; v < takes; v += files.length) studio.replace(`sfx:${n}:${v}`, b); }));
+    for (const [n, sounds] of Object.entries(files.sfx || {})) if (SOUNDS[n] && sounds.length) {
+      const takes = takesOf(n, sounds); fileTakes[n] = takes;
+      sounds.forEach((file, i) => { const mine = []; for (let v = i; v < takes; v += sounds.length) mine.push(`sfx:${n}:${v}`); tasks.push(() => load(file, undefined, (b, loud) => { b.level = Math.min(4, db(-10 - loud.max)); mine.forEach(m => studio.replace(m, b)); }, mine)); });
     }
+    const pieces = [['music', SONGS], ['sting', STINGERS]].flatMap(([kind, all]) => Object.entries(files[kind] || {}).filter(([n]) => all[n]).map(([n, x]) => () => load(x.file || x, x.lufs, (b, loud) => {
+      const f = facts(kind, n); info[kind + ':' + n] = { bpm: x.bpm || f.bpm, root: x.root ?? f.root, sung: !!x.words, from: x.loopStart || 0, start: x.start || 0, once: x.loop === false, to: x.loopEnd || b.duration, gain: db(-17.5 - loud.lufs + (x.gain || 0)) }; studio.replace(`${kind}:${n}`, b);
+    }, [`${kind}:${n}`])));
+    if (pieces.length) tasks.unshift(pieces.shift());
+    for (const [n, file] of Object.entries(files.voice || {})) tasks.push(() => load(file, 0, b => { clips[n] = b; }));
+    tasks.push(...pieces); await Promise.all([0, 1, 2].map(async () => { while (tasks.length) await tasks.shift()(); }));
   }
   if (manifest) loadFiles().catch(() => { });
 
