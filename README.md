@@ -21,7 +21,7 @@ The Octopus King has sent his robots into the canyons. Climb into the saddle, bl
 
 | <img src="docs/media/unicorn.webp" width="140" alt="The unicorn"> | <img src="docs/media/dragon.webp" width="140" alt="The dragon"> | <img src="docs/media/octopus-king.webp" width="140" alt="The Octopus King"> |
 | :---: | :---: | :---: |
-| **The unicorn** carries Yuki | **The dragon** carries Preston | **The Octopus King** sits in the Mega Mech |
+| **The unicorn** carries Yuki | **The dragon** carries Preston | **The Octopus King** sends the robots |
 
 - **Blaster Corn** is Yuki's special: a giant rainbow beam that sweeps the whole canyon.
 - **Dragon Fireball** is Preston's: he rolls it up in his hands, and the dragon shoots it.
