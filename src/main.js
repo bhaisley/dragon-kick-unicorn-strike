@@ -26,34 +26,40 @@ const SCULPTS = { preston: ['assets/models/preston.glb?v=2273c097', { hair: '#3a
 const errors = window.ERRORS = [];
 addEventListener('error', e => errors.push(String(e.message))); addEventListener('unhandledrejection', e => errors.push(String(e.reason?.stack ?? e.reason)));
 
-let game, ui, audio, engine, input, full, last = null, paused = false, shown = 'loading', opened = 0, quiet = 0, told = false;
+let game, ui, audio, engine, input, full, last = null, paused = false, shown = 'loading', opened = 0, quiet = 0, told = false, dropped = false, lost = false;
 const callbacks = {
   onStart(o) { last = o; paused = false; shown = 'none'; audio.muffle(0); audio.stinger('start'); engine.renew(); game.start(o); pointer(); $('#game').focus({ preventScroll: true }); },
-  onResume() { paused = false; shown = 'none'; ui.show('none'); input.playing = true; audio.muffle(0); },
+  onResume() { if (dropped) { dropped = false; if (!full.on) full.set(true); } paused = false; shown = 'none'; ui.show('none'); input.playing = true; audio.muffle(0); pointer(); },
   onQuit() { paused = false; audio.muffle(0); game.lobby(); show('title'); },
   onRestart() { callbacks.onStart(last); },
   // From the results screen this goes on to the next mission, from the game over screen back to the last checkpoint
-  onContinue() { if (game.screen === 'win') return callbacks.onStart({ ...last, mission: game.result.next ?? last.mission }); paused = false; shown = 'none'; if (!game.resume()) callbacks.onStart(last); },
+  onContinue() { if (game.screen === 'win') return callbacks.onStart({ ...last, mission: game.result.next ?? last.mission }); paused = false; shown = 'none'; pointer(); if (!game.resume()) callbacks.onStart(last); },
   onLook(hero, look) { game?.heroes[hero].model.setLook(look); },
-  onSetting(k, v) { settings[k] = v; if (k === 'full') { if (v && !full.on) full.want?.(); } else if (k === 'quality') { if (engine) { engine.auto = v === 'auto'; engine.setQuality(v); } } else if (k === 'music' || k === 'sfx' || k === 'voice') audio.setVolume({ [k]: v }); },
+  onSetting(k, v) { settings[k] = v; if (k === 'full') { if (v && !full.on) full.want?.(); } else if (k === 'quality') { if (engine) { engine.auto = v === 'auto'; engine.setQuality(v); } } else if (k === 'music' || k === 'sfx' || k === 'voice') { audio.setVolume({ [k]: v }); if (k === 'voice' && shown !== 'loading') audio.clip('woohoo_yuki'); } },
   onPause() { pause(); },
   onFull() { full.toggle(); },
-  onSwap() { input.swapped = !input.swapped; audio.play('select'); devices(); },
+  onSwap() { if (!input.pads.length) return; input.swapped = !input.swapped; keep('swapped', input.swapped); audio.play('select'); devices(); ui.hop('yuki'); ui.hop('preston'); },
   onSound(n) { audio.unlock(); audio.play(n); },
   onPreview(o) { if (game) { game.preview = o; devices(); } },
 };
-// Presses made before a page opened do not count, and results stay up for a moment so that button mashing does not skip them
+// What is remembered between visits besides the settings
+const keep = (k, v) => { try { v ? localStorage.setItem('dk-' + k, 1) : localStorage.removeItem('dk-' + k); } catch { /* private window */ } }, kept = k => { try { return !!localStorage.getItem('dk-' + k); } catch { return false; } };
+// Hands slip: pinching, swiping back, the right-click menu and closing the tab do not end a flight by accident
+addEventListener('wheel', e => e.preventDefault(), { passive: false }); addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['gesturestart', 'gesturechange']) addEventListener(t, e => e.preventDefault(), { passive: false });
+addEventListener('beforeunload', e => { if (game?.screen === 'play' && !lost) e.preventDefault(); });
+// Presses made before a page opened do not count. Results and the pause menu wait a moment, so that the presses of a child who is still fighting do nothing there
 let still = 0; const pointer = () => { document.body.style.cursor = ''; clearTimeout(still); still = setTimeout(() => { if (shown === 'none') document.body.style.cursor = 'none'; }, 1800); };   // the mouse pointer hides during a flight
 addEventListener('pointermove', pointer);
-function show(s) { shown = s; pointer(); ui.show(s); input.menu.length = 0; opened = performance.now(); quiet = s === 'results' || s === 'gameover' ? opened + 1200 : 0; for (const p of input.pads) p.rep = Infinity; if (s === 'title') devices(); }
+function show(s) { shown = s; pointer(); ui.show(s); input.menu.length = 0; opened = performance.now(); quiet = s === 'results' || s === 'gameover' ? opened + 1200 : s === 'pause' ? opened + 1000 : 0; for (const p of input.pads) p.rep = Infinity; if (s === 'title') devices(); }
 function devices() { if (!game) return; const mode = game.preview?.mode ?? 'coop'; ui.title(Object.fromEntries(['yuki', 'preston'].map(id => [id, { human: mode === 'coop' || game.preview?.hero === id, device: input.device(id, mode) }]))); }
 function pause() { if (paused || game.screen !== 'play') return; paused = true; input.playing = false; audio.play('pause'); audio.muffle(.8); show('pause'); }
 
 async function boot() {
-  input = createInput(); audio = createAudio(); full = createFullscreen({
+  input = createInput(); input.swapped = kept('swapped'); input.onhit = hero => { if (shown === 'title') ui.hop(hero); }; audio = createAudio(); full = createFullscreen({
     // `chosen` is false when the browser left full screen by itself (Esc). That pauses a flight, and the next visit still starts in full screen.
     onchange(on, chosen) { ui.full(on, chosen); },
-    onleave() { if (game?.screen === 'play' && !paused) { pause(); quiet = performance.now() + 300; } },
+    onleave() { if (game?.screen === 'play' && !paused) { dropped = true; pause(); } },
+    locked: () => game?.screen === 'play' && !paused,
     onwait() { ui.note('Press V for full screen'); },
   });
   ui = createUI($('#ui'), callbacks, { full: full.can }); Object.assign(settings, ui.settings); await ui.ready; ui.show('loading'); ui.loading(.02, '');
@@ -61,7 +67,7 @@ async function boot() {
   engine = await step(.06, () => { const q = Q.get('q') ?? settings.quality; return createEngine({ canvas: $('#view'), quality: q === 'auto' ? 'high' : q, auto: q === 'auto', forceWebGL: Q.has('gl'), dpr: +Q.get('dpr') || undefined }); });
   if (Q.has('dry')) engine.render = () => {};                   // for tests: everything except drawing
   const onLost = engine.renderer.onDeviceLost; engine.renderer.onDeviceLost = info => {
-    onLost.call(engine.renderer, info); engine.renderer.setAnimationLoop(null); audio.music(null);
+    lost = true; onLost.call(engine.renderer, info); engine.renderer.setAnimationLoop(null); audio.music(null);
     const f = $('#fail'); f.querySelector('h1').textContent = 'The picture stopped'; f.querySelector('div').textContent = 'Press any key or tap the screen to start again.'; f.querySelector('pre').textContent = info.message ?? ''; f.hidden = false; $('#ui').hidden = true;
     for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => location.reload(), { once: true });
   };
@@ -99,9 +105,9 @@ function showAll(root) {
 let greeted = false; function hello() { if (greeted || !window.READY || shown !== 'title') return; greeted = true; setTimeout(() => audio.clip?.('team'), 350); }
 function menus() {
   let m; while ((m = input.menu.shift())) {
-    if (shown === 'none') { if (m === 'pause') pause(); else if (m === 'swap' && game.mode === 'coop') callbacks.onSwap(); continue; }
-    const now = performance.now(); if (now < quiet) { quiet = Math.min(opened + 5000, Math.max(quiet, now + 500)); continue; }
-    audio.unlock(); hello(); if (m === 'pause') { if (paused) callbacks.onResume(); else ui.press(); } else if (m === 'press') ui.press(); else if (m === 'back') ui.back(); else if (m === 'swap') callbacks.onSwap(); else ui.nav(m);
+    if (shown === 'none') { if (m === 'pause') pause(); continue; }
+    const now = performance.now(); if (now < quiet && !(paused && (m === 'pause' || m === 'esc'))) { quiet = Math.min(opened + (paused ? 2500 : 5000), Math.max(quiet, now + 500)); continue; }
+    audio.unlock(); hello(); if (m === 'pause') { if (paused) callbacks.onResume(); else ui.press(); } else if (m === 'press') ui.press(); else if (m === 'back' || m === 'esc') ui.back(); else if (m === 'swap') callbacks.onSwap(); else ui.nav(m);
   }
 }
 const frame = window.FRAME = (sec, ms = sec * 1000) => {

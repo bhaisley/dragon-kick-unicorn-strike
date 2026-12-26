@@ -59,6 +59,7 @@ const GRADIENTS = [
 ].join('');
 
 const starPath = (cx, cy, r, inner = .52, n = 5) => 'M' + Array.from({ length: n * 2 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / n, q = i % 2 ? r * inner : r; return `${(cx + Math.cos(a) * q).toFixed(1)} ${(cy + Math.sin(a) * q).toFixed(1)}`; }).join('L') + 'Z';
+const BELTS = [['Orange belt!', '#ff8a2e'], ['Purple belt!', '#8f5bff'], ['Black belt!', '#3a3354']];
 const twinkle = (x, y, r, c = '#fff') => `<path d="M${x} ${y - r}Q${x + r * .16} ${y - r * .16} ${x + r} ${y}Q${x + r * .16} ${y + r * .16} ${x} ${y + r}Q${x - r * .16} ${y + r * .16} ${x - r} ${y}Q${x - r * .16} ${y - r * .16} ${x} ${y - r}Z" fill="${c}" stroke-width="3"/>`;
 const mirror = d => d + `<g transform="matrix(-1 0 0 1 120 0)">${d}</g>`;
 const eye = (x, y, rx, ry, iris) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#20101c"/><ellipse cx="${x}" cy="${y + ry * .3}" rx="${rx * .72}" ry="${ry * .6}" fill="${iris}"/><circle cx="${x - rx * .28}" cy="${y - ry * .38}" r="${rx * .42}" fill="#fff"/><circle cx="${x + rx * .36}" cy="${y + ry * .4}" r="${rx * .2}" fill="#fff" opacity=".85"/>`;
@@ -325,6 +326,7 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
   const settings = store.get('settings', { music: .7, sfx: .9, voice: .9, quality: 'auto', autoYuki: true, autoPreston: false, full: false });
   const looks = { yuki: store.get('look.yuki', {}), preston: store.get('look.preston', {}) };
   const pick = store.get('pick', { mode: 'solo', hero: 'yuki', mission: 'day', level: 'normal' });
+  const padded = () => HEROES.some(hero => ['xbox', 'ps', 'pad'].includes(players[hero].device));
   const players = { yuki: { human: true, device: 'keys-left' }, preston: { human: true, device: 'keys-right' } };
 
   const hudEl = h('.hud'), touchEl = h('.touch', { hidden: '' }), screensEl = h('.screens');
@@ -436,6 +438,11 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
   ui.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.preventDefault(); });
   ui.addEventListener('contextmenu', e => e.preventDefault());
 
+  function sure(title, ic, event) {
+    const stay = bigButton('go', 'play', 'Keep flying', () => handOver('onResume'));
+    return { el: h('.page.modal', backButton(), panel('pause', title, stay, bigButton('coral', ic, 'Yes', () => handOver(event)))), first: () => stay };
+  }
+
   // ---- screens. Each builder returns { el, first() -> control to focus, enter()?, set()? } and runs once.
   const backButton = () => button('round back', back, h('span.face', icon('back')));
   const preview = (mode, hero = pick.hero, more) => call('onPreview', { mode, hero, ...more });
@@ -489,10 +496,11 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
         } };
       }
       const start = bigButton('go', 'play', "Let's go!", () => go('mission')), swap = roundButton('steel', 'swap', 'Swap', () => call('onSwap'));
-      const set = () => HEROES.forEach(hero => seats[hero].set(players[hero]));
+      const set = () => { HEROES.forEach(hero => seats[hero].set(players[hero])); swap.hidden = !padded(); if (swap.hidden && focus === swap) setFocus(start); };
+      const hop = hero => { if (page === pages.coop) seats[hero].el.querySelector('.art').animate([{ translate: '0' }, { translate: '0 -7%' }, { translate: '0' }], { duration: 260, easing: 'ease-out' }); };
       return {
         el: h('.page.duo', backButton(), heading('Who plays?'), seats.yuki.el, seats.preston.el, h('.foot', swap, start)),
-        first: () => start, set, enter() { preview('coop'); set(); },
+        first: () => start, set, hop, enter() { preview('coop'); set(); },
       };
     },
 
@@ -500,7 +508,7 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
       const start = mission => { setPick({ mission }); handOver('onStart', { mode: pick.mode, hero: pick.hero, mission, level: pick.level }); };
       const card = (mission, name, side) => {
         const b = button('card mission-card ' + side, () => start(mission),
-          h('span.face', h('.scene', svg(`<svg><use href="#dk-scene-${mission}"/></svg>`)), h('.name', lettering(name)), h('.name.sub', lettering('Adventure'))));
+          h('span.face', h('.scene', svg(`<svg><use href="#dk-scene-${mission}"/></svg>`)), h('span.won', icon('knot')), h('.name', lettering(name)), h('.name.sub', lettering('Adventure'))));
         b.onfocused = () => { setPick({ mission }); preview(pick.mode, pick.hero, { mission }); }; return b;
       };
       const cards = { day: card('day', 'Day', 'at-left'), night: card('night', 'Night', 'at-right') };
@@ -511,9 +519,11 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
       };
       const levels = [level('easy', 'Easy', 1), level('normal', 'Normal', 2), level('hard', 'Hard', 3)];
       const mark = () => levels.forEach(b => { const on = b.dataset.level === pick.level; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      // The best belt won on each flight hangs on its card
+      const won = () => { const belts = store.get('belts', {}); for (const m in cards) { const el = cards[m].querySelector('.won'); el.hidden = !belts[m]; el.style.setProperty('--belt', BELTS[belts[m] - 1]?.[1] ?? ''); } };
       return {
         el: h('.page.duo', backButton(), heading('Pick a flight!'), cards.day, cards.night, h('.foot.levels', { 'data-group': '' }, levels)),
-        first: () => cards[pick.mission], enter: mark,
+        first: () => cards[pick.mission], enter() { mark(); won(); },
       };
     },
 
@@ -568,7 +578,7 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
         const bars = Array.from({ length: 10 }, (_, i) => h('i', { 'data-own': '', style: `--n:${i}`, onclick: () => set((i + 1) / 10) }));
         const draw = () => bars.forEach((bar, i) => bar.classList.toggle('on', i < Math.round(settings[key] * 10)));
         const set = v => { setSetting(key, Math.round(clamp01(v) * 10) / 10); draw(); sound('select'); };
-        draw(); return row(key, title, h('.bars', bars), step => set(settings[key] + step * .1), () => set(settings[key] > 0 ? 0 : .8));
+        draw(); return row(key, title, h('.bars', bars), step => set(settings[key] + step * .1), () => set(settings[key] >= 1 ? .1 : settings[key] + .1));   // a press never silences it
       };
       const quality = () => {
         const names = ['auto', 'low', 'medium', 'high', 'ultra'], label = name => name[0].toUpperCase() + name.slice(1);
@@ -581,7 +591,7 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
       const helper = hero => {
         const key = hero === 'yuki' ? 'autoYuki' : 'autoPreston', light = h('span.switch', h('i'));
         const draw = () => light.classList.toggle('on', !!settings[key]), set = on => { setSetting(key, on); draw(); };
-        draw(); return row(hero, 'Auto blast', h('span.with', icon('blast-' + hero), light), step => { set(step > 0); sound('select'); }, () => set(!settings[key]));
+        draw(); const el = row(hero, 'Auto blast', h('span.with', icon('blast-' + hero), light), step => setFocus(el.parentElement.children[+(step > 0)]), () => set(!settings[key])); return el;
       };
       const music = volume('music', 'Music');
       const el = h('.page.modal', backButton(), panel('settings', 'Settings',
@@ -598,23 +608,25 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
       const exit = backButton();
       return {
         el: h('.page.modal', exit, panel('how-to', 'Controls', h('.hows', keys('yuki', 'keys-left'), pad, keys('preston', 'keys-right')),
-          h('.how-foot', h('span', keycap('Esc'), icon('menu'), 'Pause'), canFull && h('span', keycap('V'), 'Full screen'), h('span', icon('view'), 'Swap heroes')))),
+          h('.how-foot', h('span', keycap('Esc'), icon('menu'), 'Pause'), canFull && h('span', keycap('V'), 'Full screen'), h('span', icon('view'), 'Swap heroes (when paused)')))),
         first: () => exit,
       };
     },
 
     paused() {
-      const resume = bigButton('go', 'play', 'Keep flying', () => handOver('onResume'));
+      const resume = bigButton('go', 'play', 'Keep flying', () => handOver('onResume')), swap = bigButton('steel', 'swap', 'Swap', () => call('onSwap')), home = bigButton('coral', 'home', 'Home', () => go('sureQuit'));
       return {
         el: h('.page.modal', panel('pause', 'Paused', resume,
-          bigButton('sunny', 'retry', 'Start over', () => handOver('onRestart')), bigButton('steel', 'gamepad', 'Controls', () => go('controls')),
-          bigButton('steel', 'cog', 'Settings', () => go('settings')), fullButton((ic, f) => bigButton('steel', ic, 'Full screen', f)), bigButton('coral', 'home', 'Home', () => handOver('onQuit')))),
-        first: () => resume,
+          bigButton('steel', 'gamepad', 'Controls', () => go('controls')),
+          bigButton('steel', 'cog', 'Settings', () => go('settings')), fullButton((ic, f) => bigButton('steel', ic, 'Full screen', f)),
+          swap, bigButton('sunny', 'retry', 'Start over', () => go('sureRestart')), home)),
+        first: () => resume, enter() { swap.hidden = pick.mode !== 'coop' || !padded(); home.style.gridColumn = swap.hidden === !!canFull ? '1 / -1' : 'auto'; },
       };
     },
+    // Both end the flight, so they ask once more
+    sureRestart: () => sure('Start over?', 'retry', 'onRestart'), sureQuit: () => sure('Go home?', 'home', 'onQuit'),
 
     results() {
-      const BELTS = [['Orange belt!', '#ff8a2e'], ['Purple belt!', '#8f5bff'], ['Black belt!', '#3a3354']];
       const medals = BELTS.map(() => h('.medal', icon('star-off'), icon('star', 'won'))), belt = lettering(''), values = {};
       const stat = (id, ic) => h('.stat', icon(ic), values[id] = h('b'));
       const next = bigButton('go', 'next', 'Next flight', () => handOver('onContinue')), again = bigButton('sunny', 'retry', 'Again', () => handOver('onRestart'));
@@ -626,6 +638,7 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
       medals.forEach(m => m.lastElementChild.addEventListener('animationstart', () => sound('star')));
       return { el, first: () => next.hidden ? again : next, set(d) {
         const rank = Math.min(3, Math.max(1, Math.round(d.rank) || 1)), [name, color] = BELTS[rank - 1], seconds = Math.floor(+d.time || 0);
+        const belts = store.get('belts', {}); if (d.mission && !(belts[d.mission] >= rank)) { belts[d.mission] = rank; store.set('belts', belts); }
         setLettering(belt, name); el.style.setProperty('--belt', color); medals.forEach((m, i) => m.classList.toggle('got', i < rank));
         for (const id of ['stars', 'robots', 'score']) values[id].textContent = fmt(d[id]);
         values.time.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -644,7 +657,7 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
       return { el, first: () => again, set(d) {
         setLettering(score, fmt(d.score));
         const left = Number.isFinite(d.continues) ? Math.min(9, Math.max(0, d.continues)) : 0;
-        tries.replaceChildren(...Array.from({ length: left }, () => icon('heart')));
+        tries.replaceChildren(...Array.from({ length: left }, () => icon('heart'))); setLettering(again.querySelector('.label'), left ? 'Try again' : 'Start over');
       } };
     },
   };
@@ -666,10 +679,10 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
   function createView(hero) {
     const hearts = h('.hearts'), lives = h('.lives'), face = h('.badge-face'), badge = h('.badge', face, h('.badge-bubble'));
     const meter = (kind, color, ic) => { const gauge = ring(color), cue = h('.cue'); return { gauge, cue, el: h('.meter.' + kind, h('.rays'), gauge, kind === 'corgi' ? image(hero === 'yuki' ? 'face_corgi_blue' : 'face_corgi_red', 'art photo') : icon(ic, 'art'), cue) }; };
-    const special = meter('special', 'gold', 'special-' + hero), pup = meter('corgi', PUP[hero], pupIcon(hero));
+    const special = meter('special', 'gold', 'special-' + hero), pup = meter('corgi', PUP[hero], pupIcon(hero)), metersEl = h('.meters', special.el, pup.el);
     const hintEl = h('.hint'), lane = h('.lane'), edge = h('.edge'), restText = lettering('');
     const el = h('section.view', { 'data-hero': hero, hidden: '' }, edge, h('.life', badge, h('.vitals', hearts, lives)),
-      h('.meters', special.el, pup.el), hintEl, h('.rest', icon(hero), restText), lane);
+      metersEl, hintEl, h('.rest', icon(hero), restText), lane);
 
     let device = null, action = null, hintX = -1, hintY = -1, visible = false;
     function drawHint() {
@@ -681,7 +694,7 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
       x = Math.round(x * 250) / 250; y = Math.round(Math.min(.86, Math.max(.24, y)) * 250) / 250;
       if (x === hintX && y === hintY && seen === visible) return;
       hintX = x; hintY = y; visible = seen;
-      hintEl.style.setProperty('--x', x); hintEl.style.setProperty('--y', y); hintEl.classList.toggle('flip', x > .62); hintEl.classList.toggle('show', !!action && seen);
+      hintEl.style.setProperty('--x', x); hintEl.style.setProperty('--y', y); hintEl.classList.toggle('flip', x > (mode === 'coop' ? .52 : .62)); hintEl.classList.toggle('show', !!action && seen);
     }
     const setMaxHp = watch(n => hearts.replaceChildren(...Array.from({ length: n }, () => h('span.heart', icon('heart-off'), icon('heart', 'full')))));
     const setHp = watch((hp, was) => {
@@ -707,6 +720,7 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
         setSpecial(Math.floor(clamp01(d.special) * 100)); setPup(Math.floor(clamp01(d.pup) * 100));
         setState(d.out ? 'out' : d.bubble ? 'bubble' : 'fly');
         if (d.screen) moveHint(+d.screen.x || 0, +d.screen.y || 0, !!d.screen.visible);
+        metersEl.classList.toggle('faint', mode === 'coop' && d.screen?.y > .7 && (hero === 'yuki' ? d.screen.x < .5 : d.screen.x > .5));   // the hero flies behind them
       },
     };
   }
@@ -822,6 +836,7 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
       if (name === 'title') restore();
     },
     loading(p, text) { getPage('loading').set(p, text); },
+    hop(hero) { pages.coop?.hop(hero); },
     title(who) { for (const hero of HEROES) Object.assign(players[hero], who?.[hero]); pages.coop?.set(); },
     layout, announce, radio, full, note, nav, back, press: () => press(),
     hud(d) { for (const hero of HEROES) if (d[hero] && !views[hero].el.hidden) views[hero].update(d[hero]); shared.update(d); },
@@ -840,6 +855,6 @@ function loadStyles(ui) {
   ui.style.visibility = 'hidden';                      // no flash of unstyled text
   return new Promise(done => {
     const show = () => { ui.style.visibility = ''; done(); };
-    document.head.append(h('link', { rel: 'stylesheet', href: packed ?? new URL('./ui.css?v=bacef223', import.meta.url).href, onload: show, onerror: show }));
+    document.head.append(h('link', { rel: 'stylesheet', href: packed ?? new URL('./ui.css?v=cd6ec07e', import.meta.url).href, onload: show, onerror: show }));
   });
 }

@@ -146,6 +146,8 @@
 .mission-card .name.sub { font-size: calc(32 * var(--u)); margin: calc(-2 * var(--u)) 0 calc(28 * var(--u)); }
 .levels { gap: calc(16 * var(--u)); }
 .level .face { flex-direction: column; gap: calc(4 * var(--u)); width: calc(156 * var(--u)); padding: calc(10 * var(--u)) 0 calc(14 * var(--u)); border-radius: calc(24 * var(--u)); background: rgba(40, 26, 92, .82); color: #fff; }
+.mission-card .won { position: absolute; top: calc(12 * var(--u)); right: calc(12 * var(--u)); font-size: calc(120 * var(--u)); line-height: 1; }
+.mission-card .won[hidden] { display: none; }
 .level .pips { display: flex; font-size: calc(32 * var(--u)); }
 .level .label { font-size: calc(24 * var(--u)); }
 .level.on .face { background: linear-gradient(var(--a), var(--b)); color: var(--ink); box-shadow: inset 0 calc(4 * var(--u)) 0 rgba(255, 255, 255, .6), inset 0 calc(-7 * var(--u)) 0 var(--c), 0 calc(5 * var(--u)) 0 var(--ink); }
@@ -299,7 +301,8 @@
 .dk[data-mode=coop] .view[data-hero=preston] .life { left: auto; right: calc(24 * var(--u)); flex-direction: row-reverse; }
 .dk[data-mode=coop] .view[data-hero=preston] :is(.hearts, .lives) { flex-direction: row-reverse; }
 
-.meters { position: absolute; left: calc(26 * var(--u)); bottom: calc(26 * var(--u)); display: flex; align-items: flex-end; gap: calc(14 * var(--u)); }
+.meters.faint { opacity: .3; }
+.meters { transition: opacity .2s; position: absolute; left: calc(26 * var(--u)); bottom: calc(26 * var(--u)); display: flex; align-items: flex-end; gap: calc(14 * var(--u)); }
 .dk[data-mode=coop] .view[data-hero=preston] .meters { left: auto; right: calc(26 * var(--u)); flex-direction: row-reverse; }
 .meter { position: relative; width: calc(124 * var(--u)); height: calc(124 * var(--u)); display: grid; place-items: center; }
 .meter.corgi { width: calc(94 * var(--u)); height: calc(94 * var(--u)); }
@@ -446,6 +449,7 @@
 .special .cut-in .photo { width: 2.3em; height: 2.3em; margin: .12em 0 0 -.1em; border: .09em solid #fff; outline: .06em solid var(--ink); }
 .special .cut-in:has(.photo) { clip-path: none; }
 .radio { position: absolute; left: 50%; bottom: calc(30 * var(--u)); display: flex; align-items: center; translate: -50% 0; font-size: calc(32 * var(--u)); opacity: 0; transform: translateY(1.5em) scale(.7); transition: opacity .15s, transform .3s var(--spring); }
+.dk[data-mode=coop] .radio { font-size: calc(26 * var(--u)); }
 .radio.show { opacity: 1; transform: none; }
 .radio-face { z-index: 1; width: calc(104 * var(--u)); height: calc(104 * var(--u)); margin-right: calc(-26 * var(--u)); border: calc(5 * var(--u)) solid var(--ink); border-radius: 50%; background: var(--hero); box-shadow: 0 0 0 calc(3 * var(--u)) #fff, 0 calc(6 * var(--u)) calc(14 * var(--u)) rgba(20, 8, 50, .5); overflow: hidden; }
 .radio.show .radio-face { animation: talk .16s ease-in-out 8 alternate; }

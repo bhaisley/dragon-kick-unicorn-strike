@@ -1,7 +1,7 @@
 // Full screen: from the buttons in the menus or with V, and remembered for the next visit.
 // Browsers only allow it right after a key press, a click or a tap. A controller button does not count,
 // so a wish made with a controller waits for the next one of those.
-export function createFullscreen({ onchange, onleave, onwait } = {}) {
+export function createFullscreen({ onchange, onleave, onwait, locked } = {}) {
   const doc = document, root = doc.documentElement, can = !!(doc.fullscreenEnabled ?? doc.webkitFullscreenEnabled);
   const now = () => !!(doc.fullscreenElement ?? doc.webkitFullscreenElement);
   let wish = false, asked = 0, leaving = false;
@@ -16,10 +16,10 @@ export function createFullscreen({ onchange, onleave, onwait } = {}) {
   if (!can) return api;
   const changed = () => { const on = now(), chosen = leaving || on; leaving = false; if (!on) wish = false; onchange?.(on, chosen); if (!chosen) onleave?.(); };
   doc.addEventListener('fullscreenchange', changed); if (!('onfullscreenchange' in doc)) doc.addEventListener('webkitfullscreenchange', changed);
-  // V switches it. Any other key or click carries out a wish that is still open.
+  // V switches it, but only on during a flight: it sits right below the karate key. Any other key or click carries out a wish that is still open.
   addEventListener('keydown', e => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.matches?.('input,select,textarea')) return;
-    if (e.code === 'KeyV') api.toggle(); else if (wish && !now() && e.code !== 'Escape' && !api.busy) enter();
+    if (e.code === 'KeyV') { if (!now() || !locked?.()) api.toggle(); } else if (wish && !now() && e.code !== 'Escape' && !api.busy) enter();
   });
   addEventListener('pointerup', e => { if (wish && !now() && !api.busy && !e.target?.closest?.('[data-full]')) enter(); });
   api.want = () => { wish = true; };

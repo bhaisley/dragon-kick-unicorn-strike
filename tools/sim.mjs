@@ -17,7 +17,7 @@ const pup = () => { const group = node(), jetL = node(), jetR = node(); group.ad
 
 function play(mission, level, mode, skills, verbose) {
   const rail = new Rail(1), rig = new T.Group(), say = []; let g; const hs = {};
-  const fx = { bolts: { spawn: (style, p, v) => ({ style, pos: p.clone(), vel: v.clone(), size: 1, alive: true }), kill(h) { h.alive = false; } }, rainbowBeam: () => ({ set() {} }), fireball: () => ({ set() {} }), enemyLaser: () => ({ set() {} }), shield: () => ({ set() {} }), ribbon: () => ({ setActive() {}, dispose() {} }), jet: () => ({ set() {} }) };
+  const fx = { bolts: { spawn: (style, p, v) => ({ style, pos: p.clone(), vel: v.clone(), size: 1, alive: true }), kill(h) { h.alive = false; } }, rainbowBeam: () => ({ set() {} }), fireball: () => ({ set() {} }), enemyLaser: () => ({ set() {} }), shield: () => ({ set() {} }), warnLane: () => ({ set() {} }), ribbon: () => ({ setActive() {}, dispose() {} }), jet: () => ({ set() {} }) };
   for (const k of ['update', 'burst', 'explode', 'shock', 'flash', 'pop', 'speedLines', 'target']) fx[k] = () => {};
   const engine = { split: false, setSplit(v) { this.split = v; }, views: [0, 1].map(() => ({ camera: new T.PerspectiveCamera(60, 1.7, .1, 900) })), aimSun() {}, post: { flash: { value: 0 }, flashColor: { value: new T.Color() } } };
   const world = { update() {}, setMission() {}, setTime() {}, night: 0, sunDir: new T.Vector3(0, 1, 0) };

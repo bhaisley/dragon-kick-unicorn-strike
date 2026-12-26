@@ -45,7 +45,7 @@ Choose **Easy** for little pilots, **Normal** for a real challenge, or **Hard** 
 
 ![Split screen with Yuki on the left and Preston on the right](docs/media/split-screen.webp)
 
-Share a keyboard, use two controllers, or mix both. The first controller to press a button plays Yuki and the second plays Preston. **View / Create** swaps them. If your partner falls, pick up a heart to bring them back.
+Share a keyboard, use two controllers, or mix both. The first controller to press a button plays Yuki and the second plays Preston. On the "Who plays?" page and in the pause menu, **View / Create** swaps them. If your partner falls, pick up a heart to bring them back.
 
 ## Controls
 
@@ -56,7 +56,7 @@ Share a keyboard, use two controllers, or mix both. The first controller to pres
 | Karate | F | L | X | □ Square |
 | Special | G | K | Y | △ Triangle |
 | Corgi attack | E | J | B | ○ Circle |
-| Pause | Esc or P | Esc or P | Menu | Options |
+| Pause | Esc | Esc | Menu | Options |
 | Full screen | V | V | | |
 
 With one player, both sets of keys fly the hero you picked. Touch controls appear on phones and tablets.

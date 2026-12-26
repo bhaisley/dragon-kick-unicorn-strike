@@ -22,12 +22,12 @@ export class Hero {
   get human() { return this.game.isHuman(this.id); }
   reset(lives) {
     this.pos.copy(this.home); this.vel.set(0, 0, 0); this.maxHp = this.hp = this.game.settings?.[this.id === 'yuki' ? 'autoYuki' : 'autoPreston'] ? 5 : { normal: 4, hard: 3 }[this.game.level] ?? 5; this.lives = lives; this.special = 0; this.pupCharge = .5;
-    this.fireT = 0; this.shots = 0; this.safe = 2; this.hurtT = 0; this.bubbleT = 0; this.out = false; this.outT = 0; this.kick = null; this.sp = null; this.run = null; this.kickCool = 0; this.prev = {}; this.ai = { t: 0, x: 0, y: 0 };
+    this.fireT = 0; this.shots = 0; this.safe = 2; this.hurtT = 0; this.bubbleT = 0; this.out = false; this.outT = 0; this.kick = null; this.sp = null; this.run = null; this.kickCool = 0; this.prev = {}; this.ai = { t: 0, x: 0, y: 0, side: Math.sign(this.home.x) };
     Object.assign(this.st, { podium: false, bubble: false, special: -1, specialStage: 'charge', firing: false }); this.lesson = null; this.takeRiderHome(); this.takePupHome(); this.shield.set(false, 0); this.group.visible = true; this.trail.setActive(true);
   }
   busy() { return this.kick || this.sp; }
   takeRiderHome() { const r = this.model.rider; this.model.saddle.add(r); r.position.set(0, 0, 0); r.quaternion.identity(); r.scale.set(1, 1, 1); this.st.karate = -1; }
-  takePupHome() { const g = this.pup.group; this.model.pupSeat.add(g); g.position.set(0, 0, 0); g.quaternion.identity(); this.pst.mode = 'ride'; this.pst.thrust = 0; this.jets.forEach(j => j.set(0)); }
+  takePupHome() { const g = this.pup.group; this.model.pupSeat.add(g); g.position.set(0, 0, 0); g.quaternion.identity(); g.scale.setScalar(1); this.pst.mode = 'ride'; this.pst.thrust = 0; this.jets.forEach(j => j.set(0)); }
   local(o, out) { return this.game.rig.worldToLocal(o.getWorldPosition(out)); }
 
   update(dt, inp) {
@@ -61,7 +61,12 @@ export class Hero {
     } else s.firing = false;
     this.prev = { ...inp };
     if (this.kick) this.updateKick(dt); if (this.sp) this.updateSpecial(dt); if (this.run) this.updatePup(dt);
-    this.model.update(dt, s); this.pst.time = g.time; this.pst.night = s.night; if (!this.run) this.pst.mode = s.cheer ? 'happy' : 'ride'; this.pup.update(dt, this.pst);
+    this.model.update(dt, s); this.pst.time = g.time; this.pst.night = s.night; if (!this.run) this.pst.mode = s.cheer ? 'happy' : 'ride'; if (g.screen === 'win' && !this.run && g.camT > 1.6) this.pupParty(dt); this.pup.update(dt, this.pst);
+  }
+  // After winning the corgi flies happy circles around its hero
+  pupParty(dt) {
+    const o = this.pup.group, g = this.game, d = this.id === 'yuki' ? 1 : -1, a = g.time * 2.4 * d; if (o.parent !== g.rig) g.rig.attach(o);
+    o.position.lerp(_a.set(this.pos.x + Math.cos(a) * 3, this.pos.y + 1.9 + Math.sin(a * 2) * .7, Math.sin(a) * 1.8 + .6), 1 - Math.exp(-5 * dt)); o.rotation.set(0, Math.atan2(Math.sin(a) * d, -Math.cos(a) * d), -.35 * d, 'YXZ'); o.scale.setScalar(damp(o.scale.x, 1.9, 3, dt)); this.pst.mode = 'fly'; this.pst.thrust = 1; this.jets.forEach(j => j.set(.5));
   }
 
   // --- shooting -----------------------------------------------------------------------------------------------------
@@ -89,6 +94,7 @@ export class Hero {
     const g = this.game, k = this.kick, r = this.model.rider, s = this.st, dur = { leap: k.n ? .2 : .26, strike: .24, back: .42 }[k.stage]; k.t += dt; const u = clamp(k.t / dur); s.karate = u; s.karateStage = k.stage;
     if (k.stage !== 'back') this.safe = Math.max(this.safe, .1);
     if (k.stage === 'leap') {
+      if (k.target?.dead) { const next = g.karateTarget(this, r.position, 38, k.hit); if (next) { k.target = next; k.from.copy(r.position); k.t = 0; } }
       if (k.target && !k.target.dead) k.to.copy(k.target.kickPos ?? k.target.pos).add(_a.set(0, .4, 2 + (k.target.r ?? 1) * .6)); if (k.t <= dt) { k.size0 = r.scale.x; k.size = clamp(1 + Math.abs(k.to.z) * .06, 1.5, 3.2); }
       const e = u * u * (2 - u); r.position.lerpVectors(k.from, k.to, e); r.position.y += Math.sin(u * Math.PI) * 1.6;
       _b.subVectors(k.to, k.from); r.quaternion.setFromEuler(_e.set(-ease.inOut(u) * Math.PI * 2, Math.atan2(-_b.x, -_b.z), 0, 'YXZ')); r.scale.setScalar(lerp(k.size0 ?? 1, k.size ?? 1.5, u));
@@ -110,7 +116,7 @@ export class Hero {
     if (k.target && !k.target.dead) {
       k.hit.add(k.target); g.fx.pop(_a.copy(p).add(_b.set(0, 2, 0)), WORDS[this.id][Math.floor(Math.random() * WORDS[this.id].length)], this.color);
       k.target.damage(6 + k.n * 2, this, 'karate'); g.audio.play(k.n > 1 ? 'punch' : 'kick'); g.shake(.3 + k.n * .06); g.freeze(.03); g.rumble(this, .8, .4, 140); this.gain(.02);
-    } else for (const f of g.foes.list) if (!f.dead && f.pos.distanceTo(this.pos) < 8) f.damage(5, this, 'karate');
+    } else for (const f of g.foes.list) if (!f.dead && Math.min(f.pos.distanceTo(p), f.pos.distanceTo(this.pos)) < 8) f.damage(8, this, 'karate');
   }
 
   // --- special attacks -------------------------------------------------------------------------------------------------
@@ -124,7 +130,7 @@ export class Hero {
     const t = g.pickTarget(this, true, true);
     if (this.id === 'yuki') {
       const from = this.local(this.model.anchors.muzzle, _a);
-      if (sp.stage === 'charge') { s.special = clamp(sp.t / .55); if (Math.random() < dt * 60) g.fx.burst('rainbow', from, { count: 2, speed: 3 }); if (sp.t > .55) { sp.stage = 'release'; sp.t = 0; g.audio.play('rainbow'); g.flash(.35, '#ffd6f5'); g.shake(.35); } return; }
+      if (sp.stage === 'charge') { s.special = clamp(sp.t / .55); if (Math.random() < dt * 60) g.fx.burst('rainbow', from, { count: 2, speed: 3 }); if (sp.t > .55 && (g.inReach() || sp.t > 6)) { sp.stage = 'release'; sp.t = 0; g.audio.play('rainbow'); g.flash(.35, '#ffd6f5'); g.shake(.35); } return; }
       const D = 3.1, u = clamp(sp.t / D), pw = smooth(0, .08, u) * (1 - smooth(.9, 1, u)); s.special = u;
       if (t) _b.copy(t.pos).sub(from).normalize(); else _b.set(this.st.vx * .25, this.st.vy * .2, -1).normalize(); sp.dir.lerp(_b, 1 - Math.exp(-7 * dt)).normalize(); sp.len = damp(sp.len, 95, 9, dt);
       g.beam.set(true, from, sp.dir, sp.len, pw); g.shake(.1 * pw, true); g.rumble(this, .3, .6, 60);
@@ -136,7 +142,7 @@ export class Hero {
         // Preston rolls the ball between his hands, throws it to the dragon's mouth, and there it swells up
         const hands = this.local(this.model.anchors.handL, _c).add(this.local(this.model.anchors.handR, _b)).multiplyScalar(.5), give = smooth(.5, .72, u); m.z -= .5 + u * 1.3; sp.pos.lerpVectors(hands, m, give); sp.pos.y += Math.sin(give * Math.PI) * 1.1;
         g.fireball.set(true, sp.pos, lerp(.1, .42, clamp(u / .5)) + ease.outCubic(clamp((u - .6) / .4)) * 1.1, u); if (Math.random() < dt * 70) g.fx.burst('ember', sp.pos, { count: 2, speed: 4 });
-        if (u >= 1) { sp.stage = 'release'; sp.t = 0; sp.target = t; sp.fly = true; g.audio.play('fireball'); g.audio.play('roar', { pitch: 1.1 }); g.shake(.5); g.flash(.3, '#ffb060'); }
+        if (u >= 1 && (g.inReach() || sp.t > 6)) { sp.stage = 'release'; sp.t = 0; sp.target = t; sp.fly = true; g.audio.play('fireball'); g.audio.play('roar', { pitch: 1.1 }); g.shake(.5); g.flash(.3, '#ffb060'); }
       } else {
         s.special = clamp(sp.t / .5); if (sp.t > .5) s.special = -1;
         if (sp.fly) {
@@ -182,7 +188,7 @@ export class Hero {
   }
   fall() {
     const g = this.game; this.hp = 0; this.lives--; if (this.sp) { g.beam.set(false, this.pos, UP, 0, 0); g.fireball.set(false, this.pos, 0, 0); this.sp = null; this.st.special = -1; } if (this.kick) { this.kick = null; this.takeRiderHome(); }
-    this.st.bubble = true; this.shield.set(true, this.id === 'yuki' ? .9 : .55); g.audio.play('bubble');
+    this.st.bubble = true; this.st.firing = false; this.shield.set(true, this.id === 'yuki' ? .9 : .55); g.audio.play('bubble');
     if (this.lives === 1) g.line('help', this.id, 'Help me!'); if (this.lives > 0) { this.bubbleT = 2.4; g.audio.duck(.5, 1); } else { this.lives = 0; this.out = true; this.outT = 0; this.trail.setActive(false); g.heroOut(this); }
   }
   // Out of lives in two-player mode: float along in a bubble and borrow a life from the partner if they can spare one.
@@ -193,8 +199,10 @@ export class Hero {
   // --- the wingman: a computer friend flies this hero in solo mode ---------------------------------------------------------
   think(dt) {
     const g = this.game, a = this.ai, lead = g.partner(this); a.t -= dt;
-    if (a.t <= 0) { a.t = .8 + Math.random() * .9; const side = lead.pos.x > 0 ? -1 : 1, t = g.pickTarget(this); a.x = clamp(lead.pos.x + side * (5 + Math.random() * 2.5), -BOUNDS.x + 1, BOUNDS.x - 1); a.y = clamp(t ? lerp(lead.pos.y, t.pos.y * .4, .5) : lead.pos.y + Math.random() * 3 - 1.5, BOUNDS.bottom + 1, BOUNDS.top - 1); }
-    const o = { x: clamp((a.x - this.pos.x) * .35, -.8, .8), y: clamp((a.y - this.pos.y) * .4, -.8, .8), blast: !!g.pickTarget(this), karate: false, special: false, pup: false };
+    if (!a.side || lead.pos.x * a.side > 4) a.side = lead.pos.x > 0 ? -1 : 1;   // stays on its side of the player until the player crowds it
+    if (a.t <= 0) { a.t = .8 + Math.random() * .9; const t = g.pickTarget(this); a.off = 5 + Math.random() * 2.5; a.h = clamp(t ? lerp(lead.pos.y, t.pos.y * .4, .5) : lead.pos.y + Math.random() * 3 - 1.5, BOUNDS.bottom + 1, BOUNDS.top - 1); }
+    a.x = clamp(lead.pos.x + a.side * a.off, -BOUNDS.x + 1, BOUNDS.x - 1); a.y = (this.pos.x - lead.pos.x) * a.side < 3.5 ? lead.pos.y + (lead.pos.y > 1 ? -4 : 4) : a.h;   // passes above or below, never through the player
+    const o = { x: clamp((a.x - this.pos.x) * .35, -1, 1), y: clamp((a.y - this.pos.y) * .4, -1, 1), blast: !!g.pickTarget(this), karate: false, special: false, pup: false };
     if (g.playing && this.pupCharge >= 1 && g.foes.count() > 2 && Math.random() < dt * .25) o.pup = true;
     if (g.playing && Math.random() < dt * .12 && g.karateTarget(this, this.pos, 34)) o.karate = true;
     if (this.special >= 1 && g.specialCall > 0 && !this.busy()) o.special = true; return o;

@@ -39,7 +39,8 @@
    "loopStart": 5.8473,
    "loopEnd": 60.6873,
    "root": 3,
-   "lufs": -16.2
+   "lufs": -16.2,
+   "start": 9.2759
   },
   "victory": {
    "file": "victory.mp3?v=7c77cec9",

@@ -9,22 +9,25 @@ const ACTIONS = ['blast', 'karate', 'special', 'pup'];
 const blank = () => ({ x: 0, y: 0, blast: false, karate: false, special: false, pup: false });
 
 export function createInput() {
-  const down = new Set(), tapped = new Set(), menu = [], wait = { yuki: {}, preston: {} }, seats = [null, null];   // menu: queued 'up' 'down' 'left' 'right' 'press' 'back' 'pause' 'swap'
+  const down = new Set(), tapped = new Set(), menu = [], wait = { yuki: {}, preston: {} }, seats = [null, null];   // menu: queued 'up' 'down' 'left' 'right' 'press' 'back' 'esc' 'pause' 'swap'
   let gone = [], late = [], playing = false;
   // Buttons still held from the menu do nothing in the game until they are released
-  const api = { get playing() { return playing; }, set playing(v) { if (v && !playing) for (const id in wait) for (const a of ACTIONS) wait[id][a] = true; playing = v; }, thumbs: false, padsBlocked: false, swapped: false, touch: null, pads: [], menu, lastDevice: 'keys-left', onpad: null };
+  const api = { get playing() { return playing; }, set playing(v) { if (v && !playing) for (const id in wait) for (const a of ACTIONS) wait[id][a] = true; playing = v; }, thumbs: false, padsBlocked: false, swapped: false, touch: null, pads: [], menu, lastDevice: 'keys-left', onpad: null, onhit: null };
 
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target?.matches?.('input,select,textarea')) return;
-    const c = e.code; if (GAME_KEYS.has(c) || c === 'Escape' || c === 'Backspace') e.preventDefault();
-    if (e.repeat) return; down.add(c); tapped.add(c); gone = gone.filter(k => k !== c); late = late.filter(k => k !== c);
-    for (const side in KEYS) if (Object.values(KEYS[side]).some(a => a.includes(c))) { api.lastDevice = 'keys-' + side; if (side === 'left') api.thumbs = false; }
-    if (c === 'Escape' || c === 'KeyP') menu.push(api.playing ? 'pause' : 'back');
+    // In a flight every key belongs to the game (not F1 to F12): a thumb on Command, beside Space, must not switch the keys off or close the page
+    const c = e.code; if ((e.ctrlKey || e.metaKey || e.altKey) && !api.playing || e.target?.matches?.('input,select,textarea')) return;
+    if (api.playing ? !/^F\d/.test(c) : GAME_KEYS.has(c) || c === 'Escape' || c === 'Backspace') e.preventDefault();
+    if (e.repeat) { if (api.playing) down.add(c); return; } down.add(c); tapped.add(c); gone = gone.filter(k => k !== c); late = late.filter(k => k !== c);
+    // The key pictures follow the hand on the action keys, not the one that steers
+    for (const side in KEYS) { if (ACTIONS.some(a => KEYS[side][a].includes(c))) { api.lastDevice = 'keys-' + side; if (side === 'left') api.thumbs = false; } if (!api.playing && Object.values(KEYS[side]).some(a => a.includes(c))) api.onhit?.(side === 'left' ? 'yuki' : 'preston'); }
+    if (c === 'Escape' || c === 'KeyP' && !api.playing) menu.push(api.playing ? 'pause' : 'esc');
     else if (!api.playing) for (const d of ['up', 'down', 'left', 'right']) { if (KEYS.left[d].includes(c) || KEYS.right[d].includes(c)) menu.push(d); }
     if (!api.playing && (c === 'Enter' || c === 'Space' || c === 'NumpadEnter')) menu.push('press');
     if (!api.playing && c === 'Backspace') menu.push('back');
   });
-  addEventListener('keyup', e => { if (tapped.has(e.code)) late.push(e.code); else down.delete(e.code); });   // a tap shorter than a frame still counts
+  addEventListener('keyup', e => { if (/^Meta/.test(e.code)) return down.clear();   // a Mac does not report keys let go while Command is down
+    if (tapped.has(e.code)) late.push(e.code); else down.delete(e.code); });   // a tap shorter than a frame still counts
   const release = () => down.clear(); addEventListener('blur', release); document.addEventListener('visibilitychange', release);
 
   const held = list => list.some(c => down.has(c));
@@ -53,6 +56,9 @@ export function createInput() {
     if (api.pads.length !== old.length || seats.join() !== was) api.onpad?.();
     for (const p of api.pads) {
       const { s, o } = p, hit = k => s[k] && !o[k];
+      if (!api.playing && seats.includes(p.index) && (Object.keys(s).some(k => s[k] === true && !o[k]) || Math.hypot(s.x, s.y) > .6 && Math.hypot(o.x, o.y) <= .6)) api.onhit?.((p.index === seats[0]) !== api.swapped ? 'yuki' : 'preston');
+      // The first press of a second controller only joins, so that its player sees which card it moves
+      if (!api.playing && p.seen && p.index === seats[1] && !old.find(q => q.index === p.index)?.seen) { p.rep = performance.now() + 420; continue; }
       if (hit('start')) menu.push('pause'); if (hit('view')) menu.push('swap');
       if (!api.playing) {
         if (hit('a')) menu.push('press'); if (hit('b')) menu.push('back');

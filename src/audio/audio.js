@@ -28,8 +28,8 @@ const smallDevice = () => (navigator.deviceMemory || 8) <= 4 || (navigator.maxTo
 // The single-file build embeds its assets in __ASSETS.
 const asset = p => globalThis.__ASSETS ? globalThis.__ASSETS[p] : new URL('../../' + p, import.meta.url).href;
 
-export function createAudio({ context = null, manifest = 'assets/audio/manifest.json?v=fcac1d3d', workers } = {}) {
-  let ctx = null, out = null, muted = false, unlocked = false, key = 0, wanted = null, current = null, previous = null, spoken = 0, bestVoice = null;
+export function createAudio({ context = null, manifest = 'assets/audio/manifest.json?v=722bb5ab', workers } = {}) {
+  let ctx = null, out = null, muted = false, unlocked = false, key = 0, wanted = null, current = null, previous = null, spoken = 0, keep = 0, bestVoice = null;
   const volume = { ...DEFAULTS }, voices = [], last = {}, info = {}, resumeAt = {}, fileTakes = {}, duckState = { depth: 0, until: 0 }, ladder = { n: 0, t: -9 };
 
   // Everything to prepare, most wanted first.
@@ -195,14 +195,14 @@ export function createAudio({ context = null, manifest = 'assets/audio/manifest.
       const now = ctx.currentTime, who = /_(yuki|preston)$/.exec(name)?.[1] ?? 'both', shout = name.startsWith('hiya'), busy = talking[who];
       if (now - (said[name] ?? -99) < (shout ? .5 : 4) || (shout && busy && now < busy.end)) return true;
       if (busy && !busy.v.over) release(busy.v, .06);
-      said[name] = now; talking[who] = { end: now + b.duration, v: voice(b, { gain: vol * 1.1 * volume.voice, rate: 1 + (Math.random() - .5) * .05, verb: .06, name: 'clip', pri: 9 }) };
-      dip((shout ? .15 : .38) + (current?.sung ? .15 : 0), b.duration); try { globalThis.speechSynthesis?.cancel(); } catch { } spoken = performance.now(); return true;
+      said[name] = now; talking[who] = { end: now + b.duration, v: voice(b, { gain: vol * 1.1 * volume.voice, rate: 1 + (Math.random() - .5) * .05, verb: .06, name: 'clip', pri: 9, bus: out.master }) };
+      dip((shout ? .15 : .38) + (current?.sung ? .15 : 0), b.duration); if (!shout && performance.now() > keep) { try { globalThis.speechSynthesis?.cancel(); } catch { } spoken = performance.now(); } return true;    // a karate shout never cuts a spoken line short
     },
 
     // Speak a short line. who: yuki, preston, pup, boss or announcer. Lines that come too fast are skipped.
     say(text, who = 'announcer') {
       try {
-        const sp = globalThis.speechSynthesis, now = performance.now(); if (!sp || !text || muted || volume.voice <= 0 || (now - spoken < 1400) || sp.speaking) return;
+        const sp = globalThis.speechSynthesis, now = performance.now(); if (!sp || !text || muted || volume.voice <= 0 || (who !== 'boss' && now - spoken < 1400) || sp.speaking) return; keep = now + 500 + text.length * 75;
         const u = new SpeechSynthesisUtterance(String(text).slice(0, 90)), s = SPEAKERS[who] || SPEAKERS.announcer, v = pickVoice(); if (v) u.voice = v; u.lang = v?.lang || 'en-US'; u.pitch = s.pitch;
         u.rate = s.rate; u.volume = volume.voice; spoken = now; sp.speak(u); if (live()) dip(.4, .5 + text.length * .06);
       } catch { /* speech is a bonus */ }
