@@ -1,0 +1,13 @@
+{
+  "name": "dragon-kick-unicorn-strike",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs 8080",
+    "vendor": "esbuild tools/vendor-entry.js --bundle --format=esm --minify --legal-comments=eof --outfile=vendor/three.js",
+    "single": "node tools/single.mjs",
+    "sim": "node tools/sim.mjs"
+  },
+  "devDependencies": { "esbuild": "*", "three": "0.187.0" }
+}

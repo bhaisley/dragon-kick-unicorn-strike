@@ -1,0 +1,30 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Stage</title><style>html,body{margin:0;height:100%;background:#222;overflow:hidden}canvas{display:block}</style></head><body><canvas id="c"></canvas>
+<script type="module">
+// Look at one part of the game by itself: tools/stage.html?demo=<name>&t=<seconds>&q=<tier>&sky=<hdri>&live=1
+import * as THREE from '../vendor/three.js';
+import { createEngine, loadHDRI } from '../src/engine.js';
+import { texturesReady, pbr, G } from '../src/lib/materials.js';
+const q = new URLSearchParams(location.search), get = (k, d) => q.get(k) ?? d, T = THREE.TSL;
+try {
+  const engine = await createEngine({ canvas: document.getElementById('c'), quality: get('q', 'high'), auto: false, forceWebGL: q.has('gl'), dpr: +get('dpr', 1) });
+  const { scene, camera, sun } = engine, night = get('sky', 'day') === 'night';
+  if (!q.has('bare')) {
+    const env = await loadHDRI(`../assets/hdri/${get('sky', 'day')}.png`); scene.environment = env; scene.background = env; scene.backgroundBlurriness = +get('blur', .15); scene.environmentIntensity = night ? 1.2 : .7;
+    sun.color.set(night ? '#9db8ff' : '#fff0d8'); sun.intensity = night ? 1.6 : 3; G.night.value = night ? 1 : 0; G.rimColor.value.set(night ? '#7fa2ff' : '#bfe0ff');
+    if (!q.has('noground')) { const g = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), pbr('metal', { color: '#5b6470', roughness: .25 })); g.position.y = +get('ground', -2.2); g.receiveShadow = true; scene.add(g); }
+  }
+  camera.position.set(3.5, 1.6, 5); camera.lookAt(0, 0, 0);
+  if (q.has('split')) engine.setSplit(true); engine.resize();
+  const stage = { THREE, engine, scene, camera, sun, G, params: q, look: (px, py, pz, tx = 0, ty = 0, tz = 0, fov = 40) => { camera.position.set(px, py, pz); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(tx, ty, tz); const b = engine.views[1].camera; b.position.set(-px, py, pz); b.fov = fov; b.lookAt(tx, ty, tz); b.updateProjectionMatrix(); }, sunDir: new THREE.Vector3(.5, .7, .55), sunCenter: new THREE.Vector3() };
+  const demo = await (await import(`../demo/${get('demo', 'test')}.js`)).default(stage);
+  await texturesReady();
+  const end = +get('t', 1), dt = 1 / 30; let t = 0;
+  const step = d => { demo?.update?.(d, t); t += d; };
+  while (t < end) step(dt);                                  // run the animation up to the requested moment
+  if (q.has('live')) { let l = performance.now(); engine.renderer.setAnimationLoop(n => { const ms = n - l; l = n; step(Math.min(.05, ms / 1000)); engine.aimSun(stage.sunCenter, stage.sunDir); engine.render(ms / 1000, ms); }); }
+  else {
+    const frames = +get('frames', 6); for (let i = 0; i < frames; i++) { step(q.has('move') ? 1 / 60 : 1e-5); engine.aimSun(stage.sunCenter, stage.sunDir); engine.render(q.has('move') ? 1 / 60 : 1e-4); await new Promise(r => requestAnimationFrame(r)); }
+  }
+  await engine.renderer.backend.device?.queue.onSubmittedWorkDone(); window.stage = stage; window.READY = true;
+} catch (e) { console.error(e.stack || e); window.READY = 'error'; }
+</script></body></html>

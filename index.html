@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dragon Kick Unicorn Strike</title>
+<meta name="claude:search" content="A 3D flying karate arcade game in the style of Star Fox. One player, or two on a split screen, ride a unicorn and a dragon through canyons and clouds by day and by night, blast and kick robots with their battle corgis, and beat giant mech bosses. Works with keyboard, Xbox and PlayStation controllers and touch.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b1030">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1030;color:#fff;font-family:system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+  #game{position:fixed;inset:0;outline:0}
+  #game canvas{position:absolute;left:0;top:0;display:block}
+  #ui{position:fixed;inset:0}
+  #fail{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;gap:12px;background:#0b1030;font-size:20px;line-height:1.5}
+  #fail[hidden]{display:none}
+  #fail h1{margin:0;font-size:32px}
+  #fail pre{margin:0;font-size:13px;opacity:.6;white-space:pre-wrap;max-width:70ch}
+</style>
+</head>
+<body>
+<div id="game" tabindex="0"><canvas id="view"></canvas></div>
+<div id="ui"></div>
+<div id="fail" hidden><h1>The game could not start</h1><div>Try a current version of Chrome, Edge, Safari or Firefox with graphics acceleration turned on.</div><pre></pre></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+{
+ "music": {
+  "menu": {
+   "file": "menu.mp3",
+   "bpm": 86.0,
+   "loopStart": 14.996,
+   "loopEnd": 81.9741,
+   "root": 5
+  },
+  "fly": {
+   "file": "fly.mp3",
+   "bpm": 90.0,
+   "loopStart": 34.348,
+   "loopEnd": 77.0139,
+   "root": 0
+  },
+  "victory": {
+   "file": "victory.mp3",
+   "loop": false,
+   "root": 7
+  }
+ },
+ "sfx": {
+  "bark": [
+   "sfx/bark.mp3",
+   "sfx/bark2.mp3"
+  ],
+  "neigh": [
+   "sfx/neigh.mp3"
+  ],
+  "roar": [
+   "sfx/roar.mp3"
+  ]
+ },
+ "voice": {
+  "help_preston": "voice/help_preston.mp3",
+  "help_yuki": "voice/help_yuki.mp3",
+  "hiya_preston": "voice/hiya_preston.mp3",
+  "hiya_yuki": "voice/hiya_yuki.mp3",
+  "hurt_preston": "voice/hurt_preston.mp3",
+  "hurt_yuki": "voice/hurt_yuki.mp3",
+  "pup_preston": "voice/pup_preston.mp3",
+  "pup_yuki": "voice/pup_yuki.mp3",
+  "special_preston": "voice/special_preston.mp3",
+  "special_yuki": "voice/special_yuki.mp3",
+  "start_preston": "voice/start_preston.mp3",
+  "start_yuki": "voice/start_yuki.mp3",
+  "team": "voice/team.mp3",
+  "watch_preston": "voice/watch_preston.mp3",
+  "watch_yuki": "voice/watch_yuki.mp3",
+  "win_preston": "voice/win_preston.mp3",
+  "win_yuki": "voice/win_yuki.mp3",
+  "woohoo_preston": "voice/woohoo_preston.mp3",
+  "woohoo_yuki": "voice/woohoo_yuki.mp3"
+ }
+}

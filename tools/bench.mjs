@@ -1,0 +1,40 @@
+// Plays the game with bots in your own Chrome (with its graphics card), measures the frame rate and saves pictures.
+// Needs nothing installed besides Node 22 or newer and Chrome.
+//   node tools/bench.mjs [--out bench] [--chrome "/path/to/chrome"] [--w 1920 --h 1080] [--q auto] [--only solo-day,coop-day] [--show] [--soft]
+import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { serve } from './serve.mjs';
+const A = process.argv.slice(2), opt = (n, d) => { const i = A.indexOf('--' + n); return i < 0 ? d : A[i + 1] && !A[i + 1].startsWith('--') ? A[i + 1] : true; };
+const out = path.resolve(opt('out', 'bench')), W = +opt('w', 1920), H = +opt('h', 1080), Q = opt('q', 'auto'), only = opt('only', '') && String(opt('only', '')).split(',');
+const chrome = opt('chrome', ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium', '/opt/pw-browsers/chromium', '/usr/bin/google-chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => fs.existsSync(p)));
+if (!chrome) { console.log('Chrome was not found. Pass its path with --chrome.'); process.exit(1); }
+// name: mode, hero, mission, level, section, seconds of play before measuring, what to wait for (a test on the game `g`), seconds to measure
+const JOBS = {
+  'title': [null, , , , , 1, , 5],
+  'solo-day': ['solo', 'yuki', 'day', 'normal', 0, 12, , 12], 'coop-day': ['coop', 'yuki', 'day', 'normal', 1, 8, , 12], 'yuki-special': ['solo', 'yuki', 'day', 'normal', 0, 40, 'g.both[0].sp && g.both[0].sp.t > 1.2', 1.5], 'preston-special': ['solo', 'preston', 'day', 'normal', 1, 40, 'g.both[1].sp && g.both[1].sp.t > .7', 1.5],
+  'mega-mech': ['solo', 'preston', 'day', 'normal', 2, 30, 'g.boss && g.boss.s.action === "cannon"', 12], 'night': ['solo', 'yuki', 'night', 'normal', 0, 12, , 12], 'serpent': ['coop', 'yuki', 'night', 'normal', 1, 30, 'g.boss && g.boss.s.action === "missiles"', 12], 'clouds': ['solo', 'yuki', 'night', 'normal', 2, 20, , 8], 'night-mech': ['coop', 'yuki', 'night', 'hard', 3, 30, 'g.boss && g.boss.s.action === "laser"', 12],
+};
+fs.mkdirSync(out, { recursive: true }); const server = await serve(0), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dkus-'));
+const soft = opt('soft', false) ? ['--no-sandbox', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] : [];
+const child = spawn(chrome, [...(opt('show', false) ? [] : ['--headless=new']), '--remote-debugging-port=0', `--user-data-dir=${dir}`, `--window-size=${W},${H}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--hide-scrollbars', '--disable-background-timer-throttling', ...soft, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const wsURL = await new Promise((ok, no) => { let t = ''; child.stderr.on('data', d => { t += d; const m = /DevTools listening on (ws:\S+)/.exec(t); if (m) ok(m[1]); }); child.on('exit', () => no(new Error('Chrome closed: ' + t.slice(0, 500)))); setTimeout(() => no(new Error('Chrome did not start: ' + t.slice(0, 500))), 60000); });
+const list = await (await fetch(`http://${new URL(wsURL).host}/json`)).json(), ws = new WebSocket(list.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.addEventListener('open', r));
+let id = 0; const wait = new Map(), log = new Set(); ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id) { wait.get(m.id)?.(m); wait.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') log.add('ERROR ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text)); else if (m.method === 'Runtime.consoleAPICalled' && /error|warning/.test(m.params.type)) log.add(m.params.type + ' ' + m.params.args.map(a => a.value ?? a.description).join(' ').slice(0, 600)); });
+const send = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+const run = async code => { const r = await send('Runtime.evaluate', { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'page error'); return r.result?.result?.value; };
+const shot = async name => { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 90 }); if (r.result?.data) fs.writeFileSync(path.join(out, name + '.jpg'), Buffer.from(r.result.data, 'base64')); };
+await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+const t0 = Date.now(), report = { quality: Q, size: `${W}x${H}`, jobs: {} };
+await send('Page.navigate', { url: `http://localhost:${server.address().port}/index.html?bot&q=${Q}${opt('gl', false) ? '&gl' : ''}` });
+for (;;) { const s = await run(`return window.READY ? 'ready' : document.querySelector('#fail') && !document.querySelector('#fail').hidden ? document.querySelector('#fail pre').textContent : ''`).catch(() => ''); if (s === 'ready') break; if (s) { console.log('The game could not start: ' + s); process.exit(1); } if (Date.now() - t0 > +opt('timeout', 600) * 1000) { console.log('The game was not ready in time.'); process.exit(1); } await new Promise(r => setTimeout(r, 250)); }
+report.start = +((Date.now() - t0) / 1000).toFixed(1); report.card = await run(`const b = GAME.engine.renderer.backend, i = b.device?.adapterInfo ?? b.adapter?.info; return i ? [i.vendor, i.architecture, i.device, i.description].filter(Boolean).join(' ') : b.isWebGLBackend ? 'WebGL2' : 'unknown'`).catch(() => 'unknown');
+console.log(`ready after ${report.start} s on ${report.card}`);
+for (const [name, [mode, hero, mission, level, section, before, until, seconds]] of Object.entries(JOBS)) {
+  if (only && !only.includes(name)) continue;
+  await run(`const g = GAME; ${mode ? `const { bot, SKILL } = await import('/tools/bot.js'); g.input.read = id => bot(g, g.heroes[id], SKILL.child8); g.start({ mode: '${mode}', hero: '${hero}', mission: '${mission}', level: '${level}' }, null); if (${section}) { g.begin(${section}); g.tod = g.map.sky[${section}][0]; g.world.setTime(g.tod); }
+    const end = performance.now() + ${before * 1000}; while (performance.now() < end) { await new Promise(requestAnimationFrame); if (${until ?? 'false'}) break; }` : `await new Promise(r => setTimeout(r, ${before * 1000}));`}`).catch(e => log.add(name + ': ' + e.message));
+  await shot(name + '-1');
+  const r = await run(`const g = GAME, d = [], end = performance.now() + ${seconds * 1000}; let was = performance.now(); await new Promise(done => { const f = () => { const n = performance.now(); d.push(n - was); was = n; n < end ? requestAnimationFrame(f) : done(); }; requestAnimationFrame(f); });
+    d.shift(); d.sort((a, b) => a - b); const sum = d.reduce((a, b) => a + b, 0), i = g.engine.renderer.info; return { fps: +(1000 * d.length / sum).toFixed(1), middle: +d[d.length >> 1].toFixed(1), slow5: +d[Math.floor(d.length * .95)].toFixed(1), worst: +d[d.length - 1].toFixed(1), tier: g.engine.quality ?? g.engine.tier, scale: g.engine.scale, screen: g.screen, boss: g.boss?.s.action, hp: g.both.map(h => h.hp), triangles: i.render.triangles, draws: i.render.drawCalls };`).catch(e => ({ error: e.message }));
+  await shot(name + '-2'); report.jobs[name] = r; console.log(name.padEnd(16), JSON.stringify(r));
+}
+report.messages = [...log]; report.errors = await run('return (window.ERRORS ?? []).map(String)').catch(() => []); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1)); console.log([...log].slice(0, 20).join('\n')); console.log('Saved in ' + out);
+ws.close(); child.kill(); server.close(); setTimeout(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* still in use */ } process.exit(0); }, 800);

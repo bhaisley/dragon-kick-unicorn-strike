@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>UI demo</title>
+<style>
+  /* A stand-in for the 3D scene: sky, sun, cliffs and two blobs where the heroes fly. */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000 }
+  .scene, .scene * { position: absolute } .scene { inset: 0; overflow: hidden } .scene + .scene { left: 50% } .split .scene { width: 50% }
+  .sky { inset: 0; background: radial-gradient(circle at 68% 34%, #fff8d8 0 4%, transparent 26%), linear-gradient(#1f7be8, #7cc9ff 42%, #ffe0ae 60%, #38a6c8 61%, #1d6f9e) }
+  .night .sky { background: radial-gradient(circle at 30% 24%, #fff6d0 0 3%, transparent 12%), linear-gradient(#080b34, #30288a 44%, #a04bb0 60%, #1c2a78 61%, #0d1244) }
+  .cliff { width: 44%; height: 80%; bottom: 0; background: linear-gradient(#e98a4c, #b04a34 60%, #6e2c34) } .night .cliff { filter: hue-rotate(220deg) brightness(.5) }
+  .cliff.l { left: -8%; clip-path: polygon(0 0, 48% 8%, 62% 40%, 78% 55%, 100% 100%, 0 100%) } .cliff.r { right: -8%; clip-path: polygon(100% 0, 50% 14%, 40% 44%, 20% 60%, 0 100%, 100% 100%) }
+  .hero { width: 15vmin; height: 21vmin; border-radius: 46%; translate: -50% -50%; background: radial-gradient(circle at 40% 25%, #fff, #ffb3df 60%, #c45a9a) } .hero.p { background: radial-gradient(circle at 40% 25%, #ffb08a, #e0342a 60%, #7a1420) }
+  #log { position: fixed; left: 0; bottom: 0; z-index: 99; font: 12px monospace; color: #fff; background: #0008; white-space: pre; pointer-events: none }
+</style></head><body><script type="module">
+// Every screen and state of the interface without the 3D game: demo/ui.html?screen=hud-boss&mode=coop&hero=preston
+import { createUI } from '../src/ui/ui.js';
+const q = new URLSearchParams(location.search), get = (k, d) => q.get(k) ?? d, name = get('screen', 'title'), mode = get('mode', 'solo'), hero = get('hero', 'yuki');
+const inGame = /^(hud|pause|touch|say)/.test(name), split = inGame && mode === 'coop';
+if (q.has('fresh')) try { localStorage.clear(); } catch { /* sandboxed */ }
+document.body.classList.toggle('split', split); document.body.classList.toggle('night', q.has('night'));
+const blob = (x, y, p) => `<i class="hero ${p ? 'p' : ''}" style="left:${x * 100}%;top:${y * 100}%"></i>`, at = { yuki: { x: .46, y: .56, visible: true }, preston: { x: .55, y: .6, visible: true } };
+for (let i = 0; i < (split ? 2 : 1); i++) { const d = document.createElement('div'); d.className = 'scene'; d.innerHTML = '<i class="sky"></i><i class="cliff l"></i><i class="cliff r"></i>' + (inGame ? split ? blob(...Object.values(at[i ? 'preston' : 'yuki']).slice(0, 2), i) : blob(at[hero].x, at[hero].y, hero === 'preston') : blob(.41, .56) + blob(.59, .56, 1)); document.body.append(d); }
+
+const calls = window.CALLS = [], ui = window.ui = createUI(document.body, new Proxy({}, { has: () => true, get: (_, k) => (...a) => { calls.push([k, ...a]); if (k !== 'onSound') console.log('call ' + k, JSON.stringify(a)); react[k]?.(...a); } }));
+const react = { onStart: o => { ui.layout(o.mode, o.hero); ui.show('none'); }, onResume: () => ui.show('none'), onQuit: () => ui.show('title'), onContinue: () => ui.show('none'), onRestart: () => ui.show('none'), onSwap: () => ui.title({ yuki: who.preston, preston: who.yuki }) };
+const device = get('device', 'keys-left'), who = { yuki: { human: true, device }, preston: { human: get('p2', '1') === '1', device: get('device2', 'keys-right') } };
+const person = (h, over) => ({ hp: 5, maxHp: 5, lives: 3, special: .62, pup: .4, bubble: false, out: false, screen: at[h], human: who[h].human, device: who[h].device, ...over });
+const state = window.STATE = { yuki: person('yuki'), preston: person('preston', { hp: 4, special: .3, pup: .8 }), score: 12480, stars: 47, combo: 0, progress: .38, boss: null };
+let live = q.has('live');
+
+const show = {
+  art() { const box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;z-index:50;display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;padding:6px;background:#b9c4e8;font:11px monospace';
+    for (const s of document.querySelectorAll('.sprite symbol')) if (s.id.includes(get('only', ''))) { const d = document.createElement('div'), z = get('zoom', 100); d.innerHTML = `<svg style="display:block;width:${z}px;height:${z}px"><use href="#${s.id}"/></svg>`; d.append(s.id.slice(3)); box.append(d); } document.querySelector('.dk').append(box); },
+  loading() { ui.show('loading'); ui.loading(+get('p', .6), 'Waking up the dragon...'); },
+  title() { ui.show('title'); }, hero() { ui.show('title'); ui.press(); }, coop() { ui.show('title'); ui.nav('right'); ui.press(); },
+  mission() { show.hero(); ui.press(); }, dress() { ui.show('title'); click('Dress up'); if (q.has('dyed')) { click(get('dyed')); [1, 4, 3, 2].forEach((n, i) => document.querySelectorAll('.page.active .swatches')[i].children[n + i].click()); } }, settings() { ui.show('title'); click('Settings'); }, controls() { ui.show('title'); click('Controls'); },
+  hud() { ui.show('none'); }, 'hud-ready'() { state.yuki.special = state.yuki.pup = state.preston.special = 1; state.combo = 12; ui.show('none'); ui.hint('yuki', 'special'); ui.hint('preston', 'karate'); },
+  'hud-boss'() { state.boss = { name: get('boss', 'Mega Mech'), hp: .64 }; state.yuki.hp = 1; state.combo = 5; ui.show('none'); },
+  'hud-bubble'() { Object.assign(state.yuki, { bubble: true, hp: 0, lives: 2 }); Object.assign(state.preston, { out: true, hp: 0, lives: 0 }); ui.show('none'); },
+  'hud-hurt'() { state.yuki.hp = 2; ui.show('none'); ui.hurt('yuki'); },
+  radio() { ui.show('none'); ui.radio(get('who', 'octopus_king'), get('text', 'You will never catch me!'), { yell: q.has('yell'), time: 60000 }); },
+  say() { ui.show('none'); ui.announce(get('text', 'Level 1'), { kind: get('kind', 'level'), who: get('who') ?? undefined }); },
+  pause() { ui.show('none'); ui.show('pause'); }, touch() { ui.touch(s => window.TOUCH = s); if (q.has('full')) state[hero].special = 1; ui.show('none'); },
+  results() { ui.results({ stars: 128, score: 48250, robots: 73, time: 312, rank: +get('rank', 3), next: get('next', 'night') }); ui.show('results'); },
+  gameover() { ui.gameover({ score: 21900, continues: +get('continues', 3) }); ui.show('gameover'); },
+};
+const click = label => [...document.querySelectorAll('.page.active [data-nav]')].find(e => e.textContent.includes(label)).click();
+
+await ui.ready; await document.fonts.ready;
+ui.title(who); ui.layout(mode, hero); show[name](); ui.hud(state);
+// The real game forwards keys like this.
+const NAV = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
+addEventListener('keydown', e => { if (NAV[e.code]) ui.nav(NAV[e.code]); else if (e.code === 'Enter' || e.code === 'Space') ui.press(); else if (e.code === 'Escape' || e.code === 'Backspace') ui.back(); else return; e.preventDefault(); });
+let t = 0; const frame = () => { if (live) { t += 1 / 60; state.score += 7; state.progress = t / 30 % 1; state.yuki.special = t / 6 % 1.2; state.preston.pup = t / 4 % 1.3; state.combo = Math.floor(t * 2) % 20; } ui.hud(state); requestAnimationFrame(frame); }; frame();
+await new Promise(r => setTimeout(r, +get('t', 1500))); window.READY = true;
+</script></body></html>
