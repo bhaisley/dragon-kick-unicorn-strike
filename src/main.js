@@ -26,6 +26,7 @@ const SCULPTS = { preston: ['assets/models/preston.glb?v=2273c097', { hair: '#3a
 const errors = window.ERRORS = [];
 addEventListener('error', e => errors.push(String(e.message))); addEventListener('unhandledrejection', e => errors.push(String(e.reason?.stack ?? e.reason)));
 
+window.BOOTED = true; $('#fail').hidden = true;
 let game, ui, audio, engine, input, full, last = null, paused = false, shown = 'loading', opened = 0, quiet = 0, told = false, dropped = false, lost = false;
 const callbacks = {
   onStart(o) { last = o; paused = false; shown = 'none'; audio.muffle(0); audio.stinger('start'); engine.renew(); game.start(o); pointer(); $('#game').focus({ preventScroll: true }); },
@@ -54,6 +55,23 @@ function show(s) { shown = s; pointer(); ui.show(s); input.menu.length = 0; open
 function devices() { if (!game) return; const mode = game.preview?.mode ?? 'coop'; ui.title(Object.fromEntries(['yuki', 'preston'].map(id => [id, { human: mode === 'coop' || game.preview?.hero === id, device: input.device(id, mode) }]))); }
 function pause() { if (paused || game.screen !== 'play') return; paused = true; input.playing = false; audio.play('pause'); audio.muffle(.8); show('pause'); }
 
+// What to read out to whoever is asked for help
+function about() {
+  const u = navigator.userAgent, name = u.match(/(Firefox|Edg|OPR|Chrome|Version)\/([\d.]+)/), os = u.match(/\(([^)]*)\)/)?.[1] ?? '', b = engine?.renderer.backend; let card = '';
+  try { const i = b?.device?.adapterInfo; if (i) card = [i.vendor, i.architecture, i.description].filter(Boolean).join(' '); else { const gl = b?.gl ?? document.createElement('canvas').getContext('webgl2'); if (gl) card = gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER); else card = 'no WebGL 2'; } } catch { /* unknown */ }
+  return `Browser: ${name ? name[1].replace('Version', 'Safari').replace('Edg', 'Edge') + ' ' + name[2] : u} (${os})\nDrawing: ${!engine ? 'not started' : engine.webgpu ? 'WebGPU' : 'WebGL 2'}\nGraphics card: ${card || 'unknown'}\nStep: ${window.READY ? 'game' : Math.round(at * 100) + ' %'}`;
+}
+let at = 0;
+function trouble(title, text, why = '') { const f = $('#fail'); f.querySelector('h1').textContent = title; f.querySelector('div').textContent = text; f.querySelector('pre').textContent = [why, about()].filter(Boolean).join('\n'); f.hidden = false; $('#ui').hidden = true; }
+// Firefox draws with WebGL 2: its WebGPU is young and showed only a blue screen on some computers. Elsewhere WebGPU draws best. A browser whose WebGPU cannot draw the game (or never answers) gets WebGL 2 from then on, until the browser is updated.
+const simple = () => { if (/firefox/i.test(navigator.userAgent) && !Q.has('webgpu')) return true; try { return localStorage.getItem('dk-webgl') === navigator.userAgent; } catch { return false; } };
+function simpler(why) { if (Q.has('gl') || Q.has('webgpu') || simple() || game?.screen === 'play') return; console.warn('Drawing with WebGL 2 instead: ' + why); try { localStorage.setItem('dk-webgl', navigator.userAgent); } catch { return; } if (simple()) location.reload(); }
+// Is there really a picture? A tiny copy of it is one flat colour when the graphics card shows nothing.
+let flat = 0, looks = Q.has('dry') && !Q.has('flat') ? 9 : 0; const eye = document.createElement('canvas'), sight = eye.getContext('2d', { willReadFrequently: true }); eye.width = 16; eye.height = 9;
+function check() {
+  if (looks >= 5 || shown !== 'title' || document.hidden || ++check.n % 20) return; looks++; let lo = 255, hi = 0; try { sight.clearRect(0, 0, 16, 9); sight.drawImage($('#view'), 0, 0, 16, 9); const d = sight.getImageData(0, 0, 16, 9).data; for (let i = 0; i < d.length; i += 4) { const v = d[i] * d[i + 3] / 255; lo = Math.min(lo, v); hi = Math.max(hi, v); } } catch { return; }
+  if (hi - lo > 6) { looks = 9; return; } if (++flat < 5) return; if (engine.webgpu) simpler('the picture stays empty'); if (!engine.webgpu || Q.has('webgpu')) trouble('No picture', 'Your browser runs the game but shows no picture. Try Chrome or Edge, or turn on graphics acceleration in the settings of this browser.');
+} check.n = 0;
 async function boot() {
   input = createInput(); input.swapped = kept('swapped'); input.onhit = hero => { if (shown === 'title') ui.hop(hero); }; audio = createAudio(); full = createFullscreen({
     // `chosen` is false when the browser left full screen by itself (Esc). That pauses a flight, and the next visit still starts in full screen.
@@ -63,8 +81,12 @@ async function boot() {
     onwait() { ui.note('Press V for full screen'); },
   });
   ui = createUI($('#ui'), callbacks, { full: full.can }); Object.assign(settings, ui.settings); await ui.ready; ui.show('loading'); ui.loading(.02, '');
-  const step = async (p, f) => { ui.loading(p, ''); await nextFrame(); const t = performance.now(), r = await f(); console.debug(`boot ${p}: ${Math.round(performance.now() - t)} ms`); return r; };
-  engine = await step(.06, () => { const q = Q.get('q') ?? settings.quality; return createEngine({ canvas: $('#view'), quality: q === 'auto' ? 'high' : q, auto: q === 'auto', forceWebGL: Q.has('gl'), dpr: +Q.get('dpr') || undefined }); });
+  // A first start can be slow, because the graphics card prepares every effect. Say so, with the facts for whoever helps.
+  const begun = performance.now(); let word = null; const patience = () => { if (performance.now() - begun < 12000) return; if (!word) { word = document.createElement('pre'); word.style.cssText = 'position:absolute;left:0;right:0;bottom:10px;margin:0;text-align:center;font:600 13px/1.4 system-ui;text-shadow:0 1px 3px #000;z-index:20;pointer-events:none'; $('#ui').append(word); } word.textContent = `The first start can take a minute or two. Please wait.\n${about().replaceAll('\n', '   ')}`; }, watch = setInterval(() => { if (!window.READY) return patience(); clearInterval(watch); word?.remove(); }, 1000);
+  const step = async (p, f) => { at = p; ui.loading(p, ''); patience(); await nextFrame(); const t = performance.now(), r = await f(); console.debug(`boot ${p}: ${Math.round(performance.now() - t)} ms`); return r; };
+  const slow = setTimeout(() => simpler('WebGPU did not answer'), 20000);
+  engine = await step(.06, () => { const q = Q.get('q') ?? settings.quality; return createEngine({ canvas: $('#view'), quality: q === 'auto' ? 'high' : q, auto: q === 'auto', forceWebGL: Q.has('gl') || simple(), dpr: +Q.get('dpr') || undefined }); });
+  clearTimeout(slow); let bad = 0; engine.renderer.backend.device?.addEventListener('uncapturederror', e => { if (++bad === 6) simpler(e.error?.message ?? ''); });
   if (Q.has('dry')) engine.render = () => {};                   // for tests: everything except drawing
   const onLost = engine.renderer.onDeviceLost; engine.renderer.onDeviceLost = info => {
     lost = true; onLost.call(engine.renderer, info); engine.renderer.setAnimationLoop(null); audio.music(null);
@@ -117,6 +139,6 @@ const frame = window.FRAME = (sec, ms = sec * 1000) => {
   const t = paused ? 0 : game.update(dt); if (game.screen === 'over' && shown === 'none' && (game.overT -= dt) <= 0) { show('gameover'); ui.gameover({ score: game.score, continues: game.continues }); }
   if (game.screen === 'win' && shown === 'none' && (game.resultT -= dt) <= 0) { show('results'); ui.results(game.result); }
   if (!paused) idle = 0; else if (++idle > 90 && idle % 15) return;      // the pause picture stands still: leave the computer to other programs
-  engine.render(t, shown === 'none' || navigator.userActivation?.hasBeenActive !== false ? ms : 0);
+  engine.render(t, shown === 'none' || navigator.userActivation?.hasBeenActive !== false ? ms : 0); check();
 };
-boot().catch(e => { console.error(e); const f = $('#fail'); f.hidden = false; f.querySelector('pre').textContent = String(e?.message ?? e); $('#ui').hidden = true; });
+boot().catch(e => { console.error(e); trouble('The game could not start', 'Try a current version of Chrome, Edge, Safari or Firefox with graphics acceleration turned on.', String(e?.message ?? e)); });

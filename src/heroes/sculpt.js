@@ -8,7 +8,9 @@ import { clamp, damp, ease, lerp } from '../lib/util.js';
 const { uniform, float, vec3, vec4, texture, uv, dot, pow, max, min, mix, saturate, smoothstep, normalView, positionViewDirection } = THREE.TSL ?? THREE;
 
 export async function loadModel(file) {
-  try { return await new THREE.GLTFLoader().loadAsync(globalThis.__ASSETS?.[file] ?? new URL('../../' + file, import.meta.url).href); } catch (e) { console.info('model not used: ' + file, e?.message ?? e); return null; }
+  // On a very slow line the game starts with the models built in code
+  const late = new Promise((_, no) => setTimeout(no, 60000, Error('took too long')));
+  try { return await Promise.race([late, new THREE.GLTFLoader().loadAsync(globalThis.__ASSETS?.[file] ?? new URL('../../' + file, import.meta.url).href)]); } catch (e) { console.info('model not used: ' + file, e?.message ?? e); return null; }
 }
 
 // own: the colours the model was painted with, as the dress-up screen lists them. Mounts have no lamps in their paint, but gold that lights up with the magic.

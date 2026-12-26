@@ -855,6 +855,6 @@ function loadStyles(ui) {
   ui.style.visibility = 'hidden';                      // no flash of unstyled text
   return new Promise(done => {
     const show = () => { ui.style.visibility = ''; done(); };
-    document.head.append(h('link', { rel: 'stylesheet', href: packed ?? new URL('./ui.css?v=cd6ec07e', import.meta.url).href, onload: show, onerror: show }));
+    document.head.append(h('link', { rel: 'stylesheet', href: packed ?? new URL('./ui.css?v=cd6ec07e', import.meta.url).href, onload: show, onerror: show })); setTimeout(show, 10000);
   });
 }
