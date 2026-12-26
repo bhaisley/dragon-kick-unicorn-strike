@@ -63,8 +63,8 @@ function about() {
 }
 let at = 0;
 function trouble(title, text, why = '') { $('#hello')?.remove(); const f = $('#fail'); f.querySelector('h1').textContent = title; f.querySelector('div').textContent = text; f.querySelector('pre').textContent = [why, about()].filter(Boolean).join('\n'); f.hidden = false; $('#ui').hidden = true; }
-// Firefox draws with WebGL 2: its WebGPU is young and showed only a blue screen on some computers. Elsewhere WebGPU draws best. A browser whose WebGPU cannot draw the game (or never answers) gets WebGL 2 from then on, until the browser is updated.
-const simple = () => { if (/firefox/i.test(navigator.userAgent) && !Q.has('webgpu')) return true; try { return localStorage.getItem('dk-webgl') === navigator.userAgent; } catch { return false; } };
+// WebGPU draws best. A browser whose WebGPU cannot draw the game (or never answers) gets WebGL 2 from then on, until the browser is updated.
+const simple = () => { try { return localStorage.getItem('dk-webgl') === navigator.userAgent; } catch { return false; } };
 function simpler(why) { if (Q.has('gl') || Q.has('webgpu') || simple() || game?.screen === 'play') return; console.warn('Drawing with WebGL 2 instead: ' + why); try { localStorage.setItem('dk-webgl', navigator.userAgent); } catch { return; } if (simple()) location.reload(); }
 // Is there really a picture? A tiny copy of it is one flat colour when the graphics card shows nothing.
 let flat = 0, looks = Q.has('dry') && !Q.has('flat') ? 9 : 0; const eye = document.createElement('canvas'), sight = eye.getContext('2d', { willReadFrequently: true }); eye.width = 16; eye.height = 9;
@@ -84,12 +84,12 @@ async function boot() {
   });
   ui = createUI($('#ui'), callbacks, { full: full.can }); Object.assign(settings, ui.settings); await ui.ready; ui.show('loading'); ui.loading(.02, ''); hideHello();
   // A first start can be slow, because the graphics card prepares every effect. Say so, with the facts for whoever helps.
-  const begun = performance.now(); let word = null; const patience = () => { if (performance.now() - begun < 12000) return; if (!word) { word = document.createElement('pre'); word.style.cssText = 'position:absolute;left:0;right:0;bottom:10px;margin:0;padding:0 20px;white-space:pre-wrap;text-align:center;font:600 13px/1.4 system-ui;text-shadow:0 1px 3px #000;z-index:20;pointer-events:none'; $('#ui').append(word); } word.textContent = `The first start can take a minute or two. Please wait.\n${about().replaceAll('\n', '   ')}`; }, watch = setInterval(() => { if (!window.READY) return patience(); clearInterval(watch); word?.remove(); }, 1000);
+  const begun = performance.now(); let word = null; const patience = () => { if (performance.now() - begun < 12000) return; if (!word) { word = document.createElement('pre'); word.style.cssText = 'position:absolute;left:0;right:0;bottom:10px;margin:0;padding:0 20px;white-space:pre-wrap;text-align:center;font:600 13px/1.4 system-ui;text-shadow:0 1px 3px #000;z-index:20;pointer-events:none'; $('#ui').append(word); } word.textContent = `Getting the pictures ready can take a minute. Please wait.\n${about().replaceAll('\n', '   ')}`; }, watch = setInterval(() => { if (!window.READY) return patience(); clearInterval(watch); word?.remove(); }, 1000);
   const step = async (p, f) => { at = p; ui.loading(p, ''); patience(); await nextFrame(); const t = performance.now(), r = await f(); console.debug(`boot ${p}: ${Math.round(performance.now() - t)} ms`); return r; };
   const slow = setTimeout(() => simpler('WebGPU did not answer'), 20000);
-  engine = await step(.06, () => { const q = Q.get('q') ?? settings.quality; return createEngine({ canvas: $('#view'), quality: q === 'auto' ? 'high' : q, auto: q === 'auto', forceWebGL: Q.has('gl') || simple(), dpr: +Q.get('dpr') || undefined }); });
+  engine = await step(.06, () => { const q = Q.get('q') ?? settings.quality; return createEngine({ canvas: $('#view'), quality: q === 'auto' ? 'high' : q, auto: q === 'auto', forceWebGL: Q.has('gl') || (simple() && !Q.has('webgpu')), dpr: +Q.get('dpr') || undefined }); });
   clearTimeout(slow); let bad = 0; engine.renderer.backend.device?.addEventListener('uncapturederror', e => { if (++bad === 6) simpler(e.error?.message ?? ''); });
-  if (Q.has('dry')) engine.render = () => {};                   // for tests: everything except drawing
+  if (Q.has('dry')) engine.render = engine.draw = () => {};                   // for tests: everything except drawing
   const onLost = engine.renderer.onDeviceLost; engine.renderer.onDeviceLost = info => {
     lost = true; onLost.call(engine.renderer, info); engine.renderer.setAnimationLoop(null); audio.music(null);
     const f = $('#fail'); f.querySelector('h1').textContent = 'The picture stopped'; f.querySelector('div').textContent = 'Press any key or tap the screen to start again.'; f.querySelector('pre').textContent = info.message ?? ''; f.hidden = false; $('#ui').hidden = true;
@@ -116,12 +116,17 @@ async function boot() {
   const fit = () => engine.resize(innerWidth, innerHeight); engine.onresize = () => { idle = 0; }; addEventListener('resize', fit); fit();
   try { await document.fonts.load('400 40px "Dela Gothic One"', 'POW!'); } catch { /* drawn in another font */ } fx.prepareWords(engine.renderer, COMIC);
   // Draw every robot, boss and effect once behind the loading screen, so nothing stutters the first time it shows up
-  const shaders = (from, to) => Q.has('dry') || Q.has('serial') || !(Q.has('parallel') || engine.parallel) ? null : engine.prepare(p => ui.loading(at = from + (to - from) * p, ''));
-  world.setMission('day', 1); world.setTime(.45); await step(.76, () => game.warm(true)); game.update(1 / 60); let hide = showAll(engine.scene); await step(.78, () => shaders(.78, .85)); await step(.85, () => engine.render(1 / 60, 16)); hide();
-  engine.setSplit(true); game.update(1 / 60); hide = showAll(engine.scene); await step(.88, () => shaders(.88, .94)); await step(.94, () => engine.render(1 / 60, 16)); hide(); engine.setSplit(false); game.warm(false); await step(.97, () => { game.update(1 / 60); engine.render(1 / 60, 16); });
+  // A few things at a time, so that the bar keeps moving: the graphics card builds a program for everything it draws first, which takes Firefox on Windows a quarter of a second for each
+  const draw = async (from, to) => {
+    const all = []; engine.scene.traverse(o => { if (o.isMesh || o.isSprite || o.isPoints || o.isLine) { all.push([o, o.layers.mask]); o.layers.mask = 0; } });
+    for (let i = 0, n = 4; i < all.length; i += n, n = took < 250 ? n * 2 : took > 700 ? Math.max(1, n >> 1) : n) { for (const [o, m] of all.slice(i, i + n)) o.layers.mask = m; const t = performance.now(); await engine.draw(); var took = performance.now() - t; for (const [o] of all.slice(i, i + n)) o.layers.mask = 0; ui.loading(at = from + (to - from) * Math.min(1, (i + n) / all.length), ''); await nextFrame(); }
+    for (const [o, m] of all) o.layers.mask = m; await engine.draw();
+  };
+  world.setMission('day', 1); world.setTime(.45); await step(.76, () => game.warm(true)); game.update(1 / 60); let hide = showAll(engine.scene); await step(.78, () => draw(.78, .88)); hide();
+  engine.setSplit(true); game.update(1 / 60); hide = showAll(engine.scene); await step(.88, () => draw(.88, .97)); hide(); engine.setSplit(false); game.warm(false); await step(.97, () => { game.update(1 / 60); engine.render(1 / 60, 16); });
   for (let i = 0; i < 2; i++) await nextFrame(); ui.loading(1, ''); addEventListener('pointerdown', () => { audio.unlock(); hello(); }); addEventListener('keydown', () => audio.unlock());
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!Q.has('bot') && !full.busy) pause(); });
-  show('title'); window.READY = true; if (Q.has('manual')) return; let was = performance.now(); engine.renderer.setAnimationLoop(now => { const ms = now - was; was = now; frame(ms / 1000, ms); });
+  show('title'); word?.remove(); window.READY = true; if (Q.has('manual')) return; let was = performance.now(); engine.renderer.setAnimationLoop(now => { const ms = now - was; was = now; frame(ms / 1000, ms); });
 }
 // Shows everything there is, wherever it is: the lamps of the night, the props of places further on, every flame and shield.
 // A frame drawn like this builds all shaders and buffers behind the loading screen instead of in the middle of a flight.

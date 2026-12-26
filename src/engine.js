@@ -72,7 +72,7 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
     lift: uniform(new THREE.Color(0, 0, 0)), tint: uniform(new THREE.Color(1, 1, 1)), grain: uniform(.018), fade: uniform(0),
   };
   const blurScale = uniform(1);
-  let tier, name; const kept = new Map(), preMRT = [];         // finished pipelines are kept, so switching between one and two players is instant
+  const sluggish = !webgpu || /firefox/i.test(navigator.userAgent); let tier, name; const kept = new Map(), preMRT = [];         // finished pipelines are kept, so switching between one and two players is instant
 
   function build(q) {
     name = q; tier = split ? splitTier(TIERS[q]) : { ...TIERS[q] };
@@ -87,8 +87,10 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
     let img, vel, depth;
     if (tier.taa) {
       const pre = pass(scene, camera); passes.push(pre); pre.setResolutionScale(tier.scale); pre.transparent = false;
-      pre.setMRT(preMRT[+!!tier.ssr] ??= mrt({ output: packNormalToRGB(normalView), velocity, ...(tier.ssr ? { metalrough: vec2(metalness, roughness) } : {}) }));
-      pre.getTexture('output').type = THREE.UnsignedByteType; if (tier.ssr) pre.getTexture('metalrough').type = THREE.UnsignedByteType;
+      // Where building programs is slow, split screen draws the metalness too, unused, because that saves building a third of them again
+      const metal = tier.ssr || (sluggish && TIERS[name].ssr);
+      pre.setMRT(preMRT[+!!metal] ??= mrt({ output: packNormalToRGB(normalView), velocity, ...(metal ? { metalrough: vec2(metalness, roughness) } : {}) }));
+      pre.getTexture('output').type = THREE.UnsignedByteType; if (metal) pre.getTexture('metalrough').type = THREE.UnsignedByteType;
       const nrm = sample(u => unpackRGBToNormal(pre.getTextureNode().sample(u)));
       depth = pre.getTextureNode('depth'); vel = pre.getTextureNode('velocity');
       let ctx = null; const join = c => { ctx = ctx ? ctx.context ? { ...ctx, ...c } : c : c; };
@@ -210,16 +212,10 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
     // Between flights a slower tier may go up again, if the picture has been fluent
     renew() { const i = ORDER.indexOf(name); if (autoOn && !size && i < 2 && calm >= 0 && !late) setQuality(ORDER[i + 1]); },
     get auto() { return autoOn; }, set auto(v) { autoOn = v; },
-    // Builds the shaders of everything visible side by side, where drawing would build them one after the other. Windows needs long for each.
-    // Whatever this leaves out, or cannot do, is built by the next picture as usual.
-    // Only worth it where the browser can do several at once: with Chrome's and Edge's WebGPU drawing is as quick, and Firefox has WebGL 2 programs built one by one.
-    parallel: !webgpu && !!renderer.backend.parallel,
-    async prepare(progress = () => {}) {
-      scene.updateMatrixWorld(); const own = Object.hasOwn(renderer, 'compileAsync'), was = renderer.compileAsync, list = views.slice(0, split ? 2 : 1).flatMap(v => v.passes.filter(p => p.scene === scene && p.compileAsync).map(p => [v, p])); let i = 0, moved = performance.now();
-      renderer.compileAsync = (s, c) => was.call(renderer, s, c, null, e => { moved = performance.now(); progress((i + e.loaded / e.total) / list.length); });
-      const work = (async () => { for (const [v, p] of list) { if (webgpu && split) renderer.setCanvasTarget(v.target); await p.compileAsync(renderer); i++; } })().catch(e => console.warn('Preparing the shaders: ' + e.message));
-      let timer; await Promise.race([work, new Promise(done => { timer = setInterval(() => { if (performance.now() - moved > 45000) done(); }, 1000); })]); clearInterval(timer);
-      if (own) renderer.compileAsync = was; else delete renderer.compileAsync; if (webgpu) renderer.setCanvasTarget(views[0].target);
+    // One picture for the loading screen. It counts as a frame of its own, and it is done when the graphics card is done with it.
+    async draw() {
+      renderer._nodes.nodeFrame.update(); api.render(1 / 60, 16);
+      if (webgpu) await Promise.race([renderer.backend.device.queue.onSubmittedWorkDone(), new Promise(done => setTimeout(done, 30000))]);
     },
     // dt: game seconds (for time), real: wall-clock milliseconds since the last frame (for quality control)
     render(dt, real = 16) {

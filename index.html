@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Dragon Kick Unicorn Strike</title>
-<link rel="modulepreload" href="vendor/three.js?v=d0d0e513"><link rel="modulepreload" href="game.js?v=0243ff7a">
+<link rel="modulepreload" href="vendor/three.js?v=d0d0e513"><link rel="modulepreload" href="game.js?v=59748829">
 <link rel="preload" as="image" href="assets/img/title.webp" fetchpriority="high"><link rel="preload" as="image" href="assets/img/logo.webp" fetchpriority="high">
 <link rel="icon" type="image/png" href="assets/img/icon.png"><link rel="apple-touch-icon" href="assets/img/icon.png">
 <meta name="description" content="A 3D flying karate game for one or two players. Ride a unicorn or a dragon, kick robots out of the sky and beat the Mega Mech.">
@@ -44,11 +44,11 @@
     if (window.BOOTED || !$('#fail').hidden) return; $('#fail h1').textContent = 'A part of the game did not arrive';
     $('#fail div').textContent = 'If you use an ad blocker, turn it off for this page. Then try again.'; $('#fail pre').textContent = why; $('#fail').hidden = false;
   };
-  addEventListener('error', e => { const f = e.target?.src; if (e.target?.tagName !== 'IMG') show(f ? 'Missing: ' + f.split('/').pop() : e.message || ''); }, true);
+  addEventListener('error', e => { const f = e.target?.src || e.target?.href; if (e.target?.tagName !== 'IMG') show(f ? 'Missing: ' + f.split('/').pop() : e.message || ''); }, true);
   setTimeout(() => { if (!window.BOOTED) $('#hello p').textContent = 'The connection is slow. Please wait a little longer.'; }, 12000);
   setTimeout(() => show('Waited 90 seconds'), 90000);
 })();
 </script>
-<script type="module" src="game.js?v=0243ff7a"></script>
+<script type="module" src="game.js?v=59748829"></script>
 </body>
 </html>
