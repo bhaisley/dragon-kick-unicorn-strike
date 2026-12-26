@@ -69,7 +69,7 @@ export class Foes {
   }
   attack(f, dt) {
     const g = this.game, k = f.k, s = f.s; if (!k.burst || f.t > f.stay || f.pos.z < -75 || f.pos.z > -7 || !g.playing) { s.charge = f.path === PATH.dive ? s.charge : 0; return; }
-    f.next -= dt * g.diff.rate; s.charge = clamp(1 - f.next / (.65 * g.diff.rate));
+    f.next -= dt * g.diff.rate; s.charge = clamp(1 - f.next / Math.max(.75, .65 * g.diff.rate));
     if (f.next <= 0) {
       f.next = k.every * (.8 + Math.random() * .5); s.charge = 0; if (!g.mayShoot(k.burst)) return;
       const from = g.rig.worldToLocal(f.m.anchors.muzzle.getWorldPosition(_a)), to = g.prey(f); _b.copy(to.pos).addScaledVector(to.vel, .35).sub(from).normalize();

@@ -9,6 +9,7 @@ import { createFX } from './fx/fx.js';
 import { createAudio } from './audio/audio.js';
 import { createUI } from './ui/ui.js';
 import { createInput } from './input.js';
+import { createFullscreen } from './fullscreen.js';
 import { createYuki } from './heroes/yuki.js';
 import { createPreston } from './heroes/preston.js';
 import { createCorgi } from './heroes/corgi.js';
@@ -21,28 +22,37 @@ const nextFrame = () => new Promise(r => { let done = false; const go = () => { 
 const errors = window.ERRORS = [];
 addEventListener('error', e => errors.push(String(e.message))); addEventListener('unhandledrejection', e => errors.push(String(e.reason?.stack ?? e.reason)));
 
-let game, ui, audio, engine, input, last = null, paused = false, shown = 'loading', opened = 0, quiet = 0, told = false;
+let game, ui, audio, engine, input, full, last = null, paused = false, shown = 'loading', opened = 0, quiet = 0, told = false;
 const callbacks = {
-  onStart(o) { last = o; paused = false; shown = 'none'; audio.muffle(0); audio.stinger('start'); game.start(o); $('#game').focus({ preventScroll: true }); },
+  onStart(o) { last = o; paused = false; shown = 'none'; audio.muffle(0); audio.stinger('start'); game.start(o); pointer(); $('#game').focus({ preventScroll: true }); },
   onResume() { paused = false; shown = 'none'; ui.show('none'); input.playing = true; audio.muffle(0); },
   onQuit() { paused = false; audio.muffle(0); game.lobby(); show('title'); },
   onRestart() { callbacks.onStart(last); },
   // From the results screen this goes on to the next mission, from the game over screen back to the last checkpoint
   onContinue() { if (game.screen === 'win') return callbacks.onStart({ ...last, mission: game.result.next ?? last.mission }); paused = false; shown = 'none'; if (!game.resume()) callbacks.onStart(last); },
   onLook(hero, look) { game?.heroes[hero].model.setLook(look); },
-  onSetting(k, v) { settings[k] = v; if (k === 'quality') { if (engine) { engine.setQuality(v); engine.auto = v === 'auto'; } } else if (k === 'music' || k === 'sfx' || k === 'voice') audio.setVolume({ [k]: v }); },
+  onSetting(k, v) { settings[k] = v; if (k === 'full') { if (v && !full.on) full.want?.(); } else if (k === 'quality') { if (engine) { engine.setQuality(v); engine.auto = v === 'auto'; } } else if (k === 'music' || k === 'sfx' || k === 'voice') audio.setVolume({ [k]: v }); },
   onPause() { pause(); },
+  onFull() { full.toggle(); },
   onSwap() { input.swapped = !input.swapped; audio.play('select'); devices(); },
   onSound(n) { audio.unlock(); audio.play(n); },
   onPreview(o) { if (game) { game.preview = o; devices(); } },
 };
 // Presses made before a page opened do not count, and results stay up for a moment so that button mashing does not skip them
-function show(s) { shown = s; ui.show(s); input.menu.length = 0; opened = performance.now(); quiet = s === 'results' || s === 'gameover' ? opened + 1200 : 0; for (const p of input.pads) p.rep = Infinity; if (s === 'title') devices(); }
+let still = 0; const pointer = () => { document.body.style.cursor = ''; clearTimeout(still); still = setTimeout(() => { if (shown === 'none') document.body.style.cursor = 'none'; }, 1800); };   // the mouse pointer hides during a flight
+addEventListener('pointermove', pointer);
+function show(s) { shown = s; pointer(); ui.show(s); input.menu.length = 0; opened = performance.now(); quiet = s === 'results' || s === 'gameover' ? opened + 1200 : 0; for (const p of input.pads) p.rep = Infinity; if (s === 'title') devices(); }
 function devices() { if (!game) return; const mode = game.preview?.mode ?? 'coop'; ui.title(Object.fromEntries(['yuki', 'preston'].map(id => [id, { human: mode === 'coop' || game.preview?.hero === id, device: input.device(id, mode) }]))); }
 function pause() { if (paused || game.screen !== 'play') return; paused = true; input.playing = false; audio.play('pause'); audio.muffle(.8); show('pause'); }
 
 async function boot() {
-  input = createInput(); audio = createAudio(); ui = createUI($('#ui'), callbacks); Object.assign(settings, ui.settings); await ui.ready; ui.show('loading'); ui.loading(.02, '');
+  input = createInput(); audio = createAudio(); full = createFullscreen({
+    // `chosen` is false when the browser left full screen by itself (Esc). That pauses a flight, and the next visit still starts in full screen.
+    onchange(on, chosen) { ui.full(on, chosen); },
+    onleave() { if (game?.screen === 'play' && !paused) { pause(); quiet = performance.now() + 300; } },
+    onwait() { ui.note('Press V for full screen'); },
+  });
+  ui = createUI($('#ui'), callbacks, { full: full.can }); Object.assign(settings, ui.settings); await ui.ready; ui.show('loading'); ui.loading(.02, '');
   const step = async (p, f) => { ui.loading(p, ''); await nextFrame(); const t = performance.now(), r = await f(); console.debug(`boot ${p}: ${Math.round(performance.now() - t)} ms`); return r; };
   engine = await step(.06, () => { const q = Q.get('q') ?? settings.quality; return createEngine({ canvas: $('#view'), quality: q === 'auto' ? 'high' : q, auto: q === 'auto', forceWebGL: Q.has('gl'), dpr: +Q.get('dpr') || undefined }); });
   if (Q.has('dry')) engine.render = () => {};                   // for tests: everything except drawing
@@ -65,7 +75,7 @@ async function boot() {
   // Draw every robot, boss and effect once behind the loading screen, so nothing stutters the first time it shows up
   world.setMission('day', 1); world.setTime(.45); await step(.76, () => game.warm(true)); game.update(1 / 60); await step(.82, () => engine.render(1 / 60, 16)); engine.setSplit(true); game.update(1 / 60); await step(.9, () => engine.render(1 / 60, 16)); engine.setSplit(false); game.warm(false); await step(.97, () => { game.update(1 / 60); engine.render(1 / 60, 16); });
   for (let i = 0; i < 2; i++) await nextFrame(); ui.loading(1, ''); addEventListener('pointerdown', () => { audio.unlock(); hello(); }); addEventListener('keydown', () => audio.unlock());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!Q.has('bot')) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!Q.has('bot') && !full.busy) pause(); });
   show('title'); window.READY = true; if (Q.has('manual')) return; let was = performance.now(); engine.renderer.setAnimationLoop(now => { const ms = now - was; was = now; frame(ms / 1000, ms); });
 }
 // The first press on the title screen is greeted by the heroes shouting the name of the game (browsers allow no sound before it)

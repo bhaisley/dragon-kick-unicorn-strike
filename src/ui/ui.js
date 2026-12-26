@@ -159,6 +159,8 @@ const ART = {
   clock: `<circle cx="60" cy="66" r="46" fill="url(#dk-g-cyan)"/><circle cx="60" cy="66" r="33" fill="#fff" stroke-width="4"/><path d="M60 46V68L74 76" stroke-width="7" fill="none"/><path d="M48 8H72V18H48Z" fill="url(#dk-g-gold)"/>`,
   sun: `<path d="${starPath(60, 60, 56, .68, 11)}" fill="url(#dk-g-ember)"/><circle cx="60" cy="60" r="30" fill="#ffe36a" stroke-width="4"/><path d="M44 54C45 46 51 42 58 41" stroke="#fff" stroke-width="6" fill="none"/>`,
   moon: `<path d="M78 8C46 10 22 34 24 66C26 94 50 112 78 110C94 108 106 100 112 88C82 92 60 74 60 48C60 30 68 16 78 8Z" fill="url(#dk-g-gold)"/>${twinkle(92, 42, 16)}${twinkle(106, 16, 8)}`,
+  full: `<path d="M12 46V12H46M74 12H108V46M108 74V108H74M46 108H12V74" fill="none" stroke-width="32"/><path d="M12 46V12H46M74 12H108V46M108 74V108H74M46 108H12V74" fill="none" stroke="#fff" stroke-width="16"/><rect x="40" y="44" width="40" height="32" rx="6" fill="#ffd23e"/>`,
+  window: `<path d="M42 10V42H10M110 42H78V10M78 110V78H110M10 78H42V110" fill="none" stroke-width="32"/><path d="M42 10V42H10M110 42H78V10M78 110V78H110M10 78H42V110" fill="none" stroke="#fff" stroke-width="16"/>`,
   play: `<path d="M32 16C32 9 39 6 45 10L100 52C106 56 106 64 100 68L45 110C39 114 32 111 32 104Z" fill="#fff"/>`,
   pause: `<rect x="24" y="16" width="26" height="88" rx="9" fill="#fff"/><rect x="70" y="16" width="26" height="88" rx="9" fill="#fff"/>`,
   retry: `<path d="M96 60A37 37 0 1 1 82 31" fill="none" stroke-width="34"/><path d="M96 60A37 37 0 1 1 82 31" fill="none" stroke="#fff" stroke-width="18"/><path d="M68 40L106 48L100 8Z" fill="#fff"/>`,
@@ -318,9 +320,9 @@ const padDrawing = () => svg(`<svg class="pad-drawing" viewBox="0 0 260 128"><g 
 
 // ---------------------------------------------------------------- the interface
 
-export function createUI(root, cb = {}) {
+export function createUI(root, cb = {}, { full: canFull = false } = {}) {
   const call = (name, ...args) => cb[name]?.(...args), sound = name => call('onSound', name);
-  const settings = store.get('settings', { music: .7, sfx: .9, voice: .9, quality: 'auto', autoYuki: true, autoPreston: false });
+  const settings = store.get('settings', { music: .7, sfx: .9, voice: .9, quality: 'auto', autoYuki: true, autoPreston: false, full: false });
   const looks = { yuki: store.get('look.yuki', {}), preston: store.get('look.preston', {}) };
   const pick = store.get('pick', { mode: 'solo', hero: 'yuki', mission: 'day', level: 'normal' });
   const players = { yuki: { human: true, device: 'keys-left' }, preston: { human: true, device: 'keys-right' } };
@@ -346,6 +348,16 @@ export function createUI(root, cb = {}) {
     for (const [key, value] of Object.entries(settings)) if (key !== 'quality' || value !== 'auto') call('onSetting', key, value);
     for (const hero of HEROES) if (Object.keys(looks[hero]).length) call('onLook', hero, { ...looks[hero] });
   }
+
+  // Full screen: every button for it shows the same state. `chosen`: someone asked for the change, so remember it.
+  const fullButtons = []; let isFull = false;
+  function full(on, chosen) { isFull = on; if (chosen && settings.full !== on) { settings.full = on; store.set('settings', settings); } fullButtons.forEach(draw => draw(on)); }
+  function fullButton(make) {
+    if (!canFull) return null;
+    const el = make('full', () => call('onFull')), use = el.querySelector('use'); el.dataset.full = '';
+    const draw = on => { use.setAttribute('href', on ? '#dk-window' : '#dk-full'); el.setAttribute('aria-pressed', on); }; fullButtons.push(draw); draw(isFull); return el;
+  }
+  function note(text) { const el = h('.note', { role: 'status' }, icon('full'), h('span', text)); ui.querySelector('.note')?.remove(); ui.append(el); setTimeout(() => el.remove(), 4000); }
 
   // ---- focus and navigation: move to the nearest control in the pressed direction
   let screen = 'none', stack = [], page = null, focus = null;
@@ -442,7 +454,7 @@ export function createUI(root, cb = {}) {
       const two = bigButton('sky', 'yuki', '2 Players', () => { setPick({ mode: 'coop' }); go('coop'); });
       two.querySelector('.i').after(icon('preston'));
       const el = h('.page.home', h('.top', logo()), h('.bar',
-        h('.side', roundButton('pinkish', 'dress', 'Dress up', () => go('dress'))),
+        h('.side', roundButton('pinkish', 'dress', 'Dress up', () => go('dress')), fullButton((ic, f) => roundButton('steel', ic, 'Full screen', f))),
         h('.mid', one, two),
         h('.side', roundButton('steel', 'gamepad', 'Controls', () => go('controls')), roundButton('steel', 'cog', 'Settings', () => go('settings')))));
       return {
@@ -586,7 +598,7 @@ export function createUI(root, cb = {}) {
       const exit = backButton();
       return {
         el: h('.page.modal', exit, panel('how-to', 'Controls', h('.hows', keys('yuki', 'keys-left'), pad, keys('preston', 'keys-right')),
-          h('.how-foot', h('span', keycap('Esc'), icon('menu'), 'Pause'), h('span', icon('view'), 'Swap heroes')))),
+          h('.how-foot', h('span', keycap('Esc'), icon('menu'), 'Pause'), canFull && h('span', keycap('V'), 'Full screen'), h('span', icon('view'), 'Swap heroes')))),
         first: () => exit,
       };
     },
@@ -596,7 +608,7 @@ export function createUI(root, cb = {}) {
       return {
         el: h('.page.modal', panel('pause', 'Paused', resume,
           bigButton('sunny', 'retry', 'Start over', () => handOver('onRestart')), bigButton('steel', 'gamepad', 'Controls', () => go('controls')),
-          bigButton('steel', 'cog', 'Settings', () => go('settings')), bigButton('coral', 'home', 'Home', () => handOver('onQuit')))),
+          bigButton('steel', 'cog', 'Settings', () => go('settings')), fullButton((ic, f) => bigButton('steel', ic, 'Full screen', f)), bigButton('coral', 'home', 'Home', () => handOver('onQuit')))),
         first: () => resume,
       };
     },
@@ -811,7 +823,7 @@ export function createUI(root, cb = {}) {
     },
     loading(p, text) { getPage('loading').set(p, text); },
     title(who) { for (const hero of HEROES) Object.assign(players[hero], who?.[hero]); pages.coop?.set(); },
-    layout, announce, radio, nav, back, press: () => press(),
+    layout, announce, radio, full, note, nav, back, press: () => press(),
     hud(d) { for (const hero of HEROES) if (d[hero] && !views[hero].el.hidden) views[hero].update(d[hero]); shared.update(d); },
     hint(hero, action) { views[hero]?.hint(action || null); },
     hurt(hero) { views[hero]?.edge.animate([{ opacity: 1 }, { opacity: .75, offset: .3 }, { opacity: 0 }], { duration: 650, easing: 'ease-out' }); },
