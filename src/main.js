@@ -12,7 +12,7 @@ import { createInput } from './input.js';
 import { createFullscreen } from './fullscreen.js';
 import { createYuki } from './heroes/yuki.js';
 import { createPreston } from './heroes/preston.js';
-import { FILL, brighten, createSculpt, dress, dressPup, loadModel } from './heroes/sculpt.js';
+import { FILL, brighten, createSculpt, dress, dressMount, dressPup, loadModel } from './heroes/sculpt.js';
 import { createCorgi } from './heroes/corgi.js';
 import { Game } from './game/game.js';
 import { COMIC } from './game/hero.js';
@@ -22,7 +22,7 @@ const $ = s => document.querySelector(s), Q = new URLSearchParams(location.searc
 const settings = { quality: 'auto', autoYuki: true, autoPreston: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
 const nextFrame = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 60); });
 // Finished 3D models of the riders, with the colours they were painted in. Without the file the rider built in code flies.
-const SCULPTS = { preston: ['assets/models/preston.glb?v=2273c097', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], yuki: ['assets/models/yuki.glb?v=95103640', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], pupBlue: ['assets/models/shuki.glb?v=77a12f60'], pupRed: ['assets/models/taco.glb?v=e2298539'] };
+const SCULPTS = { preston: ['assets/models/preston.glb?v=2273c097', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], yuki: ['assets/models/yuki.glb?v=95103640', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], pupBlue: ['assets/models/shuki.glb?v=77a12f60'], pupRed: ['assets/models/taco.glb?v=e2298539'], unicorn: ['assets/models/unicorn.glb?v=0efc0c89', { hide: 'white', own: { mount: '#d9d9e4' }, side: -1, rider: [0, .14, -.04], pup: [0, -.14, .34], pupSize: .74 }] };
 const errors = window.ERRORS = [];
 addEventListener('error', e => errors.push(String(e.message))); addEventListener('unhandledrejection', e => errors.push(String(e.reason?.stack ?? e.reason)));
 
@@ -77,7 +77,7 @@ async function boot() {
   const models = {};
   models.yuki = await step(.24, () => createYuki()); models.preston = await step(.36, () => createPreston());
   for (const [k, p] of [['pupBlue', CONFIG.pups.blue], ['pupRed', CONFIG.pups.red]]) models[k] = await step(.46, () => createCorgi({ collar: p.collar, blaze: p.blaze }));
-  for (const id in SCULPTS) { const g = Q.has('plain') ? null : await arriving[id]; if (g) id.startsWith('pup') ? dressPup(models[id], g) : dress(models[id], createSculpt(g, SCULPTS[id][1])); }
+  for (const id in SCULPTS) { const g = Q.has('plain') ? null : await arriving[id]; if (g) id === 'unicorn' ? dressMount(models.yuki, g, SCULPTS[id][1]) : id.startsWith('pup') ? dressPup(models[id], g) : dress(models[id], createSculpt(g, SCULPTS[id][1])); }
   for (const m of Object.values(models)) brighten(m.group);
   const world = await step(.54, () => createWorld({ engine, rail })); await step(.7, () => texturesReady());
   // The lower picture settings use fewer particles, simpler explosions and thinner clouds

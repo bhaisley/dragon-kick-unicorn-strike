@@ -560,6 +560,7 @@ export function createYuki() {
     hold('turn', stage === 'strike' ? .9 : 0, 20, dt); hold('lean', stage === 'strike' ? .42 : 0, 18, dt); pivot.rotation.set(S.spin, S.turn, S.lean, 'YXZ'); pivot.position.y = karate ? 0 : lift * .018;
   }
 
+  const live = { rider: true, mount: true };                   // false once a finished model has taken over: its hair, mane and cloth need no more work
   const muzzle = new THREE.Object3D(), mouth = new THREE.Object3D(); uni.hornTip.add(muzzle, mouth);
   const anchors = { muzzle, mouth, handL: new THREE.Object3D(), handR: new THREE.Object3D(), tail: uni.tailTip }; yuki.bones.handL.add(anchors.handL); yuki.bones.handR.add(anchors.handR); anchors.handL.position.set(-.04, -.035, 0); anchors.handR.position.set(.04, -.035, 0);
 
@@ -573,12 +574,12 @@ export function createYuki() {
     // Springs work in the space the hero flies in, with wind from ahead
     if (dt < 1e-4) return; group.updateWorldMatrix(true, true); if (!isInside(rider, group)) rider.updateWorldMatrix(true, true); if (group.parent) frameInv.copy(group.parent.matrixWorld).invert(); else frameInv.identity();
     const speed = lerp(lerp(19, 1.6, S.lobby), 3, S.bubble) + S.boost * 14; back.set(0, 0, 1).applyQuaternion(group.quaternion); wind.copy(back).multiplyScalar(speed); wind.y += speed * .12;
-    for (const c of uni.chains) c.step(dt, frameInv, wind, t, null); for (const b of yuki.balls) b.p.copy(b.at).applyMatrix4(b.node.matrixWorld).applyMatrix4(frameInv); for (const c of yuki.chains) c.step(dt, frameInv, wind, t, yuki.balls); for (const c of yuki.beltEnds) c.step(dt, frameInv, wind, t, yuki.balls);
+    if (live.mount) for (const c of uni.chains) c.step(dt, frameInv, wind, t, null); if (live.rider) { for (const b of yuki.balls) b.p.copy(b.at).applyMatrix4(b.node.matrixWorld).applyMatrix4(frameInv); for (const c of yuki.chains) c.step(dt, frameInv, wind, t, yuki.balls); for (const c of yuki.beltEnds) c.step(dt, frameInv, wind, t, yuki.balls); }
   }
   const isInside = (o, root) => { while (o) { if (o === root) return true; o = o.parent; } return false; };
 
   function setLook({ skin, hair, outfit, mount } = {}) {
     if (skin) M.skin.color.set(skin); if (hair) M.hair.color.set(hair); if (outfit) M.gi.color.set(outfit); if (mount) { M.hide.color.set(mount); M.feather.color.set(mount); }
   }
-  return { group, rider, saddle: uni.saddle, pupSeat: uni.pupSeat, anchors, radius: 1, setLook, update };
+  return { group, rider, saddle: uni.saddle, pupSeat: uni.pupSeat, anchors, radius: 1, setLook, update, mount: { tilt, parts: [uni.body, ...uni.meshes], live } };
 }

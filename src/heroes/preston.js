@@ -742,5 +742,5 @@ export function createPreston() {
   }
 
   const stats = { triangles: dragon.triangles + boy.triangles, meshes: dragon.parts.size + boy.parts.size };
-  return { group, rider, saddle, pupSeat, anchors, radius: 1, setLook, update, stats };
+  return { group, rider, saddle, pupSeat, anchors, radius: 1, setLook, update, stats, mount: { tilt: mount, parts: [...mount.children], live: {} } };
 }

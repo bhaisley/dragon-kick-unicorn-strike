@@ -4,28 +4,28 @@
 // The code-built rider stays in place, hidden, and takes over by itself when the file cannot be loaded.
 import * as THREE from '../../vendor/three.js';
 import { G } from '../lib/materials.js';
-import { clamp, damp, lerp } from '../lib/util.js';
+import { clamp, damp, ease, lerp } from '../lib/util.js';
 const { uniform, float, vec3, vec4, texture, uv, dot, pow, max, min, mix, saturate, smoothstep, normalView, positionViewDirection } = THREE.TSL ?? THREE;
 
 export async function loadModel(file) {
   try { return await new THREE.GLTFLoader().loadAsync(globalThis.__ASSETS?.[file] ?? new URL('../../' + file, import.meta.url).href); } catch (e) { console.info('model not used: ' + file, e?.message ?? e); return null; }
 }
 
-// own: the colours the model was painted with, as the dress-up screen lists them
-function paint(src, own) {
+// own: the colours the model was painted with, as the dress-up screen lists them. Mounts have no lamps in their paint, but gold that lights up with the magic.
+function paint(src, own, mount) {
   const m = new THREE.MeshPhysicalNodeMaterial(), own1 = vec3(src.color.r, src.color.g, src.color.b), t = src.map ? texture(src.map, uv()).rgb.mul(own1) : own1, flash = uniform(0), light = uniform(2.2);
   for (const k of ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (src[k]) { m[k] = src[k]; src[k].anisotropy = 4; } if (src.map) src.map.anisotropy = 8;
   if (src.normalScale) m.normalScale.copy(src.normalScale); m.roughness = src.roughnessMap ? 1 : src.roughness; m.metalness = src.metalnessMap ? 1 : src.metalness; m.sheen = .25; m.sheenRoughness = .5;
-  const tint = { hair: uniform(new THREE.Color(1, 1, 1)), skin: uniform(new THREE.Color(1, 1, 1)), outfit: uniform(new THREE.Color(1, 1, 1)) };
+  const tint = { hair: uniform(new THREE.Color(1, 1, 1)), skin: uniform(new THREE.Color(1, 1, 1)), outfit: uniform(new THREE.Color(1, 1, 1)), mount: uniform(new THREE.Color(1, 1, 1)) };
   // The paint keeps to clear groups of colour: white cloth, warm skin, dark brown hair, cyan lights
   const hi = max(t.r, max(t.g, t.b)), lo = min(t.r, min(t.g, t.b)), sat = hi.sub(lo).div(hi.max(.001)), warm = smoothstep(.02, .3, t.r.sub(t.b).div(hi.max(.001)));
   if (!src.map) m.name = 'plain'; const cloth = smoothstep(.36, .5, lo).mul(float(1).sub(smoothstep(.12, .25, sat))), hair = warm.mul(float(1).sub(smoothstep(.1, .2, hi))), skin = warm.mul(smoothstep(.2, .34, hi)).mul(smoothstep(.2, .35, sat));
-  const lamp = smoothstep(.12, .4, min(t.g, t.b).sub(t.r));
-  m.colorNode = vec4(t.mul(mix(vec3(1), tint.outfit, cloth)).mul(mix(vec3(1), tint.hair, hair)).mul(mix(vec3(1), tint.skin, skin)), 1);
+  const lamp = mount ? warm.mul(smoothstep(.35, .55, sat)).mul(smoothstep(.3, .5, t.g)) : smoothstep(.12, .4, min(t.g, t.b).sub(t.r)), hide = mount === 'white' ? cloth : saturate(t.r.sub(max(t.g, t.b).mul(1.6)).mul(6));
+  if (mount) light.value = 0; m.colorNode = mount ? vec4(t.mul(mix(vec3(1), tint.mount, hide)), 1) : vec4(t.mul(mix(vec3(1), tint.outfit, cloth)).mul(mix(vec3(1), tint.hair, hair)).mul(mix(vec3(1), tint.skin, skin)), 1);
   const fres = pow(saturate(float(1).sub(dot(normalView, positionViewDirection))), 3);
   m.emissiveNode = G.rimColor.mul(fres).mul(.14).add(vec3(1, .95, .9).mul(flash.mul(2.5))).add(t.mul(lamp).mul(light));
   const a = new THREE.Color(), b = new THREE.Color();
-  m.userData = { flash, light, look(part, css) { if (!css || !tint[part] || !src.map && part !== 'hair') return; a.set(css); b.set(own[part]); tint[part].value.setRGB(Math.min(12, a.r / Math.max(.004, b.r)), Math.min(12, a.g / Math.max(.004, b.g)), Math.min(12, a.b / Math.max(.004, b.b))); } };
+  m.userData = { flash, light, look(part, css) { if (!css || !tint[part] || !own?.[part] || !src.map && part !== 'hair') return; a.set(css); b.set(own[part]); tint[part].value.setRGB(Math.min(12, a.r / Math.max(.004, b.r)), Math.min(12, a.g / Math.max(.004, b.g)), Math.min(12, a.b / Math.max(.004, b.b))); } };
   return m;
 }
 
@@ -71,7 +71,7 @@ export function createSculpt(gltf, own) {
 export function dress(hero, sculpt) {
   const { rider, anchors } = hero, { update, setLook } = hero; for (const o of rider.children) { o.visible = false; o.userData.unused = true; } rider.add(sculpt.root);
   for (const [a, b] of [['handR', 'socket_hand_r'], ['handL', 'socket_hand_l']]) { const o = sculpt.bone(b); if (o) { o.add(anchors[a]); anchors[a].position.set(0, 0, 0); } }
-  hero.update = (dt, s) => { update(dt, s); sculpt.update(dt, s); }; hero.setLook = look => { setLook(look); sculpt.setLook(look); }; hero.sculpt = sculpt; return hero;
+  hero.update = (dt, s) => { update(dt, s); sculpt.update(dt, s); }; hero.setLook = look => { setLook(look); sculpt.setLook(look); }; hero.sculpt = sculpt; hero.mount.live.rider = false; return hero;
 }
 
 // A finished corgi in place of the code-built one, which keeps steering everything around it: jets, drill cone, bobbing and rolling.
@@ -96,6 +96,39 @@ export function dressPup(pup, gltf, { size = 1.12, seat = .25 } = {}) {
     for (const m of mats) m.userData.light.value = .5 + (s.night ?? 0) * .6 + (s.thrust ?? 0) * .4;
   };
   pup.sculpt = holder; pup.update(0, {}); return pup;
+}
+
+// A finished unicorn or dragon in place of the code-built one, which keeps banking, climbing and bobbing for it.
+// opts: { hide: 'white' or 'red' (what the dress-up colour changes), own, size, rider, pup (seats moved from their sockets), wind: seconds of the special clip, side: -1 when it poses on the left of the picture, 1 on the right }
+export function dressMount(hero, gltf, { hide, own, size = 1, rider = [0, 0, 0], pup = [0, 0, 0], pupSize = 1, wind = [.33, .73, 1.05], side = 0 } = {}) {
+  const { tilt, parts, live } = hero.mount, { anchors, update, setLook } = hero, root = gltf.scene, bone = n => root.getObjectByName(n) ?? root.getObjectByName(n.replace(/[.]/g, '')), mats = [], clips = {}, w = {};
+  root.traverse(o => { if (!o.isMesh) return; const wing = /wing/.test(o.name); o.material = paint(o.material, own, hide); if (wing) o.material.side = THREE.DoubleSide; mats.push(o.material); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; });
+  // The wings beat at their own pace, so each clip is cut in two
+  const mixer = new THREE.AnimationMixer(root), wings = /^wing/; for (const c of [...gltf.animations]) for (const part of ['', ':w']) { const k = c.clone(); k.name = c.name + part; k.tracks = c.tracks.filter(t => !t.name.startsWith('root.') && wings.test(t.name) === !!part); const a = clips[k.name] = mixer.clipAction(k); a.play(); w[k.name] = c.name === 'fly' ? 1 : 0; a.setEffectiveWeight(w[k.name]); a.setEffectiveTimeScale(0); }
+  const holder = new THREE.Group(); root.rotation.y = Math.PI; holder.scale.setScalar(size); holder.add(root); tilt.add(holder); mixer.update(0); hero.group.updateMatrixWorld(true);
+  const q = new THREE.Quaternion(), base = tilt.getWorldQuaternion(new THREE.Quaternion());
+  const hang = (o, socket, at = [0, 0, 0]) => { const b = bone(socket); if (!o || !b) return; const n = new THREE.Group(); b.getWorldQuaternion(q).invert(); b.add(n); n.quaternion.copy(q).multiply(base); n.scale.setScalar(1 / size); n.add(o); o.position.set(...at); o.quaternion.identity(); };
+  hang(hero.saddle, 'socket_rider', rider); hang(hero.pupSeat, 'socket_corgi', pup); hero.pupSeat.scale.setScalar(pupSize); hang(anchors.mouth, bone('socket_mouth') ? 'socket_mouth' : 'socket_horn'); if (bone('socket_horn')) hang(anchors.muzzle, 'socket_muzzle');
+  const tail = ['tail5', 'tail4', 'tail3'].map(bone).find(Boolean); if (tail) { tail.add(anchors.tail); anchors.tail.position.set(0, .45, 0); }
+  for (const p of parts) p.removeFromParent(); live.mount = false;
+  const X = new THREE.Vector3(), turn = (b, x, y, z) => { if (!b) return; X.set(x, y, z); const a = X.length(); if (a < 1e-3) return; b.parent.getWorldQuaternion(q).invert(); X.divideScalar(a).applyQuaternion(tilt.getWorldQuaternion(base)).applyQuaternion(q); b.quaternion.premultiply(q.setFromAxisAngle(X, a)); };   // turns a bone about the axes of the whole animal
+  const necks = ['neck1', 'neck2', 'neck3'].map(bone).filter(Boolean), head = bone('head'), tails = ['tail1', 'tail2', 'tail3', 'tail4', 'tail5'].map(bone).filter(Boolean), l = { vx: 0, lag: 0, vy: 0, lobby: 0, calm: 0, glow: 0, bow: 0 }; let hurt = 0, ouch = 9, leap = 9, was = false, out = 0;
+  function pose(dt, s) {
+    dt = Math.min(dt, .1); const t = s.time ?? 0, kick = (s.karate ?? -1) >= 0, special = (s.special ?? -1) >= 0, release = special && s.specialStage === 'release', lobby = s.mode === 'lobby', boost = s.boost || 0;
+    if ((s.hurt ?? 0) > hurt + .3) ouch = 0; hurt = s.hurt ?? 0; ouch += dt; if (kick && !was) leap = 0; was = kick; leap += dt; out = release ? out + dt : 0;
+    const now = special ? 'special' : leap < .78 ? 'attack' : ouch < .62 ? 'hurt' : s.cheer && !s.podium ? 'cheer' : lobby || s.podium || s.bubble ? 'glide' : 'fly', flap = now !== 'fly' && now !== 'glide' ? now : !lobby && !s.podium && (s.bubble || (s.vy ?? 0) < -.45 || boost > .5) ? 'glide' : 'fly';
+    const k = 1 - Math.exp(-(now === 'fly' || now === 'glide' ? 7 : 14) * dt); for (const n in clips) { const part = n.endsWith(':w'), on = n === (part ? flap + ':w' : now); w[n] += (on - w[n]) * k; clips[n].setEffectiveWeight(w[n] < .004 ? 0 : w[n]); }
+    const loop = (n, speed) => { const a = clips[n]; if (a) a.time = (a.time + dt * speed) % a.getClip().duration; }, at = (n, v) => { for (const p of ['', ':w']) if (clips[n + p]) clips[n + p].time = Math.min(v, clips[n + p].getClip().duration - .001); };
+    loop('fly', 1 + boost * .5); loop('fly:w', (1 + Math.max(0, s.vy ?? 0) * .45) * (lobby || s.podium ? .6 : 1)); loop('glide', lobby ? .8 : 1); loop('glide:w', 1); loop('cheer', 1); loop('cheer:w', 1); at('attack', leap); at('hurt', ouch);
+    if (special) at('special', release ? out < .22 ? lerp(wind[0], wind[1], ease.outCubic(out / .22)) : lerp(wind[1], wind[2], .5 - .5 * Math.cos((out - .22) * 4)) : Math.min(1, s.special * 1.2) * wind[0] + Math.sin(t * 38) * .008);
+    mixer.update(0);
+    l.vx = damp(l.vx, s.vx ?? 0, 7, dt); l.lag = damp(l.lag, l.vx, 5, dt); l.vy = damp(l.vy, s.vy ?? 0, 7, dt); l.lobby = damp(l.lobby, lobby ? 1 : 0, 5, dt); l.calm = damp(l.calm, s.bubble ? 1 : 0, 4, dt);
+    // While the riders stand on the saddle, the mount turns its side to the camera and lowers its head
+    l.bow = damp(l.bow, s.podium ? 1 : 0, 5, dt); tilt.rotation.y -= side * l.bow * .4; const look = l.lobby * (.36 + Math.sin(t * .5) * .16) - l.vx * .2; holder.updateWorldMatrix(true, true); for (const b of necks) turn(b, l.vy * .08 - l.calm * .16 - l.bow * .5 / necks.length, look * 2 / necks.length, 0); turn(head, l.vy * .1 - l.calm * .1 + l.bow * .3, look * .5, -l.vx * .1);
+    tails.forEach((b, i) => turn(b, 0, l.lag * .16 + Math.sin(t * 2.2 - i * .8) * .05, 0));
+    l.glow = damp(l.glow, release ? 5 : special ? 1 + 3 * s.special : (s.night ?? 0) * .25, 8, dt); for (const m of mats) { m.userData.flash.value = hurt; m.userData.light.value = l.glow; }
+  }
+  hero.update = (dt, s) => { update(dt, s); pose(dt, s); }; hero.setLook = o => { setLook(o); for (const m of mats) m.userData.look('mount', o?.mount); }; hero.mount.dressed = true; pose(0, {}); return hero;
 }
 
 // The camera looks at the riders' and mounts' shaded backs most of the time: give their own colours a little light back

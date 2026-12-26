@@ -11,7 +11,7 @@ export class Hero {
   constructor(game, id, model, pup) {
     Object.assign(this, { game, id, model, pup, cfg: CONFIG.heroes[id], pupName: Object.values(CONFIG.pups).find(p => p.helps === id).name });
     this.pos = new V(); this.vel = new V(); this.group = model.group; this.color = this.cfg.color; this.view = { x: .5, y: .5, visible: true };
-    if (id === 'yuki') { model.pupSeat.position.y -= .15; model.pupSeat.position.z += .3; model.pupSeat.scale.setScalar(.8); model.saddle.position.y += .15; }   // seen from behind, Shuki must not hide her
+    if (id === 'yuki' && !model.mount?.dressed) { model.pupSeat.position.y -= .15; model.pupSeat.position.z += .3; model.pupSeat.scale.setScalar(.8); model.saddle.position.y += .15; }   // seen from behind, Shuki must not hide her
     game.rig.add(this.group); model.saddle.add(model.rider); model.pupSeat.add(pup.group);
     this.st = { time: 0, vx: 0, vy: 0, boost: 0, firing: false, karate: -1, karateStage: 'leap', special: -1, specialStage: 'charge', hurt: 0, bubble: false, cheer: false, mode: 'fly', night: 0 };
     this.pst = { time: 0, mode: 'ride', thrust: 0, night: 0 };

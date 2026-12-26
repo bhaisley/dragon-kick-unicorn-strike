@@ -27,6 +27,10 @@ const ORDER = ['low', 'medium', 'high', 'ultra'], SIZES = [1, .86, .74, .63];   
 // Split screen draws everything twice, so each view gives up its most expensive steps.
 const splitTier = t => ({ ...t, scale: t.scale * .86, rays: 0, ssr: t.shadow > 2048 ? 1 : 0, contact: t.shadow > 2048 ? 1 : 0, blur: Math.min(t.blur, 6), dpr: Math.min(t.dpr, 1.5) });
 
+// Firefox refuses shader code that calculates with bare numbers only, such as mix( 0.62, 0.1, pow( 0.0, 0.75 ) ). With the type written behind them (0.62f) it works everywhere.
+const plain = THREE.NodeBuilder.prototype.generateConst;
+THREE.NodeBuilder.prototype.generateConst = function (type, value = null) { const s = plain.call(this, type, value); return type === 'float' && this.renderer.backend.isWebGPUBackend && /^-?[\d.]+(e[+-]?\d+)?$/i.test(s) ? s + 'f' : s; };
+
 // three.js remembers each object's last matrix per draw, which breaks object motion vectors when two views
 // are drawn in one frame. Keep our own record, advanced once per frame.
 let tick = 0; const moves = new WeakMap();
