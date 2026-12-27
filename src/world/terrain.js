@@ -4,6 +4,7 @@ import { pbr, detailMap, G } from '../lib/materials.js';
 import { clamp, fbm, lerp, noise3, ridged, smooth } from '../lib/util.js';
 import { noiseTexture, waveTexture } from './noise.js';
 import { U, W } from './look.js';
+import { Sheet } from './join.js';
 const { attribute, texture, vec2, vec3, vec4, float, mix, smoothstep, saturate, positionWorld, normalWorldGeometry, max, abs, cross, Fn } = THREE.TSL;
 
 export const WATER = -13, CHUNK = 160, ROWS = 61, STEP = CHUNK / (ROWS - 1);
@@ -72,23 +73,15 @@ const GHOST = ROWS + 2, IG = indexFor(GHOST, 1).array; let INDEX;
 const tmp = { pos: new Float32Array(GHOST * COLS * 3), nor: new Float32Array(GHOST * COLS * 3) };
 
 export class TerrainChunk {
-  constructor(material) {
-    INDEX ??= [indexFor(ROWS, 1), indexFor(ROWS, 2)];
-    const n = ROWS * COLS, g = this.geometry = new THREE.BufferGeometry(), at = (k, s) => {
-      const a = new THREE.BufferAttribute(new Float32Array(n * s), s);
-      g.setAttribute(k, a);
-      return a.array;
-    };
-    this.pos = at('position', 3);
-    this.nor = at('normal', 3);
-    this.info = at('info', 4);
-    this.hor = at('horizon', 3);
-    this.glow = at('glow', 1);
-    g.setIndex(INDEX[0]);
-    g.boundingSphere = new THREE.Sphere();
-    this.mesh = new THREE.Mesh(g, material); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.matrixAutoUpdate = false; this.rows = Array.from({ length: GHOST }, () => ({}));
+  static sheet(slots, material) {
+    INDEX ??= [indexFor(ROWS, 1).array, indexFor(ROWS, 2).array];
+    return new Sheet(slots, ROWS * COLS, { position: 3, normal: 3, info: 4, horizon: 3, glow: 1 }, material, { casts: true, shaded: true, most: INDEX[0].length * 4 + INDEX[1].length * 5 });
   }
-  lod(i) { if (this.geometry.index !== INDEX[i]) this.geometry.setIndex(INDEX[i]); }
+  constructor(sheet, i) {
+    this.sheet = sheet; this.i = i; this.pos = sheet.array(i, 'position'); this.nor = sheet.array(i, 'normal'); this.info = sheet.array(i, 'info');
+    this.hor = sheet.array(i, 'horizon'); this.glow = sheet.array(i, 'glow'); this.rows = Array.from({ length: GHOST }, () => ({}));
+  }
+  lod(i) { this.sheet.detail(this.i, INDEX[i]); }
   // The ledge above layer l at row r: height, inner and outer edge.
   ledge(r, side, l) {
     const q = (r * COLS + side * SIDE + FLOOR + l * (FACE + 2) + FACE) * 3, P = this.pos;
@@ -163,7 +156,7 @@ export class TerrainChunk {
       }
       if (i % 7 === 0) box.expandByPoint(v.set(P[q], P[q + 1], P[q + 2]));
     }
-    box.getBoundingSphere(this.geometry.boundingSphere); this.geometry.boundingSphere.radius += 12; for (const k in this.geometry.attributes) this.geometry.attributes[k].needsUpdate = true;
+    const { ball } = this.sheet.parts[this.i]; box.getBoundingSphere(ball); ball.radius += 12; this.sheet.filled(this.i, INDEX[0]);
   }
 }
 

@@ -199,7 +199,7 @@ export class Game {
       const n = (o) => noise3(t * 14 + o * 17, i * 5, o) * tr; _a.copy(c.pos); _a.x += n(1) * 1.5; _a.y += n(2) * 1.3; _m.lookAt(_a, c.look, UP); _q.setFromRotationMatrix(_m); const cam = view.camera; cam.position.copy(_a).applyMatrix4(this.rig.matrixWorld); cam.quaternion.copy(this.rig.quaternion).multiply(_q).multiply(_q2.setFromAxisAngle(FWD, c.roll + n(3) * .09)); if (Math.abs(cam.fov - c.fov) > .01) { cam.fov = c.fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld();
       if (two || h) for (const o of two ? [h] : this.both) { _c.copy(o.group.position).applyMatrix4(this.rig.matrixWorld).project(cam); const s = o.view; s.x = _c.x * .5 + .5; s.y = .5 - _c.y * .5; s.visible = _c.z < 1; }
     });
-    this.engine.aimSun(_a.set(0, 0, -16).applyMatrix4(this.rig.matrixWorld), this.world.sunDir);
+    this.engine.aimSun(_a.set(0, 0, -16).applyMatrix4(this.rig.matrixWorld), this.world.sunDir); this.world.cull?.();
   }
   sendHud() {
     const H = this.hud; for (const h of this.both) { const o = H[h.id]; o.hp = h.hp; o.maxHp = h.maxHp; o.lives = h.lives; o.special = h.special; o.pup = h.run ? 0 : h.pupCharge; o.human = h.human; o.device = h.human ? this.input.device(h.id, this.mode) : 'ai'; o.bubble = h.bubbleT > 0 || h.out; o.out = h.out; o.screen = h.view; }

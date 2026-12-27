@@ -1,7 +1,6 @@
 // The world: sky, light, fog, and an endless canyon built in chunks around the players.
 import * as THREE from '../../vendor/three.js';
 import { loadHDRI } from '../engine.js';
-import { sleeper } from '../lib/sleeper.js';
 import { G, assetURL } from '../lib/materials.js';
 import { clamp, damp, lerp, rng } from '../lib/util.js';
 import { Path } from './path.js';
@@ -10,7 +9,8 @@ import { U, W, now, setLook, setLand, applyFog } from './look.js';
 import { createSky, Environment, sunAngle } from './sky.js';
 import { CHUNK, TerrainChunk, section, terrainMaterial } from './terrain.js';
 import { CloudPanorama, CloudSea, SEA, Puffs, bakePuffs, cloudSeaMaterial, puffMaterial } from './clouds.js';
-import { Life, PropChunk, createAir } from './props.js';
+import { Life, PropChunk, PropField, createAir } from './props.js';
+import { Sight } from './join.js';
 import { Falls, fallMaterial } from './falls.js';
 import { WaterChunk, waterMaterial } from './water.js';
 
@@ -27,29 +27,31 @@ export async function createWorld({ engine, rail, skySize = 2048 }) {
   root.add(createSky(clouds)); applyFog(scene); scene.background = null;
   const env = new Environment(engine, photos, clouds); scene.environment = env.update(now.sunDir);
   const tMat = terrainMaterial(), wMat = waterMaterial(scene.environment), cMat = cloudSeaMaterial(),
-    puffs = bakePuffs(engine.renderer), pMat = puffMaterial(puffs),
-    sMat = puffMaterial(puffs, { rise: .16, near: [3, 14], bright: 1.05 }), fMat = fallMaterial();
+    pMat = puffMaterial(bakePuffs(engine.renderer)), fMat = fallMaterial();
 
   const air = createAir(); root.add(air.mesh);
 
   // Chunks are recycled: `slots` is a ring, each slot holds everything for one stretch of canyon.
-  const slots = Array.from({ length: AHEAD + BEHIND + 1 }, () => {
-    const spray = new Puffs(sMat, 70), group = new THREE.Group();
-    const slot = { k: null, group, terrain: new TerrainChunk(tMat), water: new WaterChunk(wMat), sea: new CloudSea(cMat), puffs: new Puffs(pMat, 250), props: new PropChunk(), falls: new Falls(fMat, spray), life: new Life() };
-    group.add(slot.terrain.mesh, slot.water.mesh, slot.sea.mesh, slot.puffs.mesh, slot.falls.mesh, spray.mesh, slot.props.group, slot.life.group);
-    sleeper(group).visible = false; root.add(group); return slot;
+  // What the slots hold is drawn together, one draw for each sort of thing (see join.js).
+  const N = AHEAD + BEHIND + 1, ground = TerrainChunk.sheet(N, tMat), river = WaterChunk.sheet(N, wMat), sea = CloudSea.sheet(N, cMat), falls = Falls.sheet(N, fMat), banked = Puffs.herd(N, pMat), field = new PropField(N), herds = Life.herds(N);
+  const joints = [ground, river, sea, falls, banked, herds.lanterns, herds.flies, herds.birds], sight = new Sight();
+  root.add(ground.mesh, river.mesh, sea.mesh, falls.mesh, banked.meshes[0][0], field.group, herds.group);
+  const slots = Array.from({ length: N }, (_, i) => {
+    const puffs = new Puffs(banked, i);
+    return { i, k: null, done: false, puffs, terrain: new TerrainChunk(ground, i), water: new WaterChunk(river, i), sea: new CloudSea(sea, i), props: new PropChunk(field, i), falls: new Falls(falls, i, puffs), life: new Life(herds, i) };
   });
+  const empty = i => { for (const j of joints) { j.parts[i].n = 0; j.changed(); } for (const k in field.near) { field.near[k].parts[i].n = 0; field.near[k].changed(); field.far[k]?.changed(); } };
   let job = null, center = 0;
   // Builds one chunk in small steps; every `yield` is a place where the rest can wait for the next frame.
   function* fill(slot, k) {
-    const z0 = -k * CHUNK; slot.group.visible = false; slot.k = k;
+    const z0 = -k * CHUNK; slot.done = false; slot.k = k; empty(slot.i);
     yield* slot.terrain.build(path, zones, z0); yield;
     slot.water.build(slot.terrain.rows, z0); yield;
     yield* slot.sea.build(path, zones, z0); yield;
     banks(slot.puffs, k); yield;
-    slot.falls.build(k, slot.terrain, zones); yield;
+    slot.falls.build(k, slot.terrain, zones); slot.puffs.commit(); yield;
     slot.life.build(k, slot.terrain.rows, zones); yield;
-    yield* slot.props.build(k, slot.terrain, zones); slot.group.visible = true;
+    yield* slot.props.build(k, slot.terrain, zones); slot.done = true; stamp++;
   }
   // Cloud banks: heaps covering the sea of clouds, and a few loose ones high above the canyon.
   function banks(p, k) {
@@ -67,7 +69,6 @@ export async function createWorld({ engine, rail, skySize = 2048 }) {
         if (room > 21) p.add(o.x + side * lerp(21, room, r() ** .5) / o.c, o.y - 13 + size * .4, z, size, r.int(4), r.range(-.15, .15), r.range(.14, .3), r.range(1.8, 2.6));
       }
     }
-    p.commit(k);
   }
   function tower(p, r, x, y, z) {
     const R = r.range(20, 32);
@@ -95,24 +96,21 @@ export async function createWorld({ engine, rail, skySize = 2048 }) {
     return false;
   }
 
-  const mood = {}; let near = 2, lookAt = -1, envAt = -1, envWait = 0;
+  const mood = {}, all = [], fine = [], coarse = []; let near = 2, stamp = 0, ordered = '', lookAt = -1, envAt = -1, envWait = 0;
   const api = {
-    time: 0, sunDir: now.sunDir, night: 0, root, zones, path, clouds,
+    time: 0, sunDir: now.sunDir, night: 0, root, zones, path, clouds, SIGHT: sight,
     // land: 'earth', 'ice' or 'space'. time: on the scale of that land (see look.js).
     setMission(name, seed = rail.seed, land = 'earth', time = name === 'night' ? .75 : .22) {
       setLand(land); lookAt = -1; air.many(W.air.value > .5);
       zones.reset(seed, land);
-      for (const s of slots) {
-        s.k = null;
-        s.group.visible = false;
-      }
+      for (const s of slots) { s.k = null; s.done = false; empty(s.i); }
       job = null;
       api.setTime(time);
       envAt = -1;
       api.ready(0);
     },
     // 'low' thins out the clouds and brings the coarse models closer.
-    setDetail(tier) { near = tier === 'low' ? 1 : 2; U.puffs.value = tier === 'low' ? .55 : tier === 'medium' ? .8 : 1; },
+    setDetail(tier) { stamp++; near = tier === 'low' ? 1 : 2; U.puffs.value = tier === 'low' ? .55 : tier === 'medium' ? .8 : 1; },
     // Build everything around rail distance s now (loading screen, checkpoints).
     ready(s) { center = chunkAt(s); while (!stream(1000)); envAt = -1; },
     setTime(t) {
@@ -125,9 +123,18 @@ export async function createWorld({ engine, rail, skySize = 2048 }) {
       G.rimColor.value.copy(now.sun).lerp(U.mid.value, .5);
       scene.environmentIntensity = now.env; post.saturation.value = now.sat; post.tint.value.copy(now.tint);
     },
+    // Picks what the cameras see. Call it when they have their place for this picture.
+    cull() {
+      const o = center + ' ' + stamp; if (o !== ordered) {
+        ordered = o; stamp++; ordered = center + ' ' + stamp; all.length = fine.length = coarse.length = 0;
+        for (const s of slots.filter(s => s.done && wanted(s.k)).sort((a, b) => Math.abs(a.k - center + .1) - Math.abs(b.k - center + .1))) { const far = s.k > center + near; all.push(s.i); (far ? coarse : fine).push(s.i); s.terrain.lod(+far); }
+      }
+      sight.look(engine.views, engine.split, sun); const night = now.night;
+      herds.lanterns.hide(night <= .3); herds.flies.hide(night <= .3); herds.birds.hide(night >= .7);
+      for (const j of joints) j.update(all, stamp, sight); field.update(fine, coarse, all, stamp, sight);
+    },
     update(dt, { time = 0, s = 0, rigPos } = {}) {
       center = chunkAt(s); stream(BUDGET); const at = rigPos ?? rail.pos(s, spot); U.baseY.value = at.y;
-      for (const c of slots) if (c.group.visible) { const far = c.k > center + near ? 1 : 0; c.terrain.lod(far); c.props.lod(far); c.life.show(now.night); }
       const here = zones.at(s, mood);
       air.rig.copy(at);
       air.amount.value = damp(air.amount.value, Math.max(now.night * .8, W.air.value, clamp(here.sakura * 1.3)), 1, dt);

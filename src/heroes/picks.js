@@ -68,10 +68,10 @@ const fresnel = k => pow(saturate(float(1).sub(dot(normalView, positionViewDirec
 function ringParts() {
   const a = atan(positionGeometry.y, positionGeometry.x).div(6.2832), t = G.time;
   // Glow: a flat band, bright at the ring and fading to both sides
-  const glowM = additive({ side: THREE.DoubleSide }), r = length(positionGeometry.xy), off = r.sub(3.4), d = abs(off), wisps = mx_noise_float(vec3(a.mul(TAU).cos().mul(3), a.mul(TAU).sin().mul(3), r.mul(1.5).sub(t.mul(1.4)))).mul(.5).add(.7);
+  const glowM = additive({ side: THREE.DoubleSide, forceSinglePass: true }), r = length(positionGeometry.xy), off = r.sub(3.4), d = abs(off), wisps = mx_noise_float(vec3(a.mul(TAU).cos().mul(3), a.mul(TAU).sin().mul(3), r.mul(1.5).sub(t.mul(1.4)))).mul(.5).add(.7);
   glowM.colorNode = vivid(a.mul(2).sub(t.mul(.25)).add(off.mul(.12))).mul(pow(saturate(d.div(off.greaterThan(0).select(.95, 1.5)).oneMinus()), 2.6)).mul(wisps).mul(.85);
   // Film: a faint soap-bubble skin across the hole, so it invites you through
-  const film = additive({ side: THREE.DoubleSide }), wave = mx_noise_float(vec3(positionGeometry.xy.mul(.6), t.mul(.5)));
+  const film = additive({ side: THREE.DoubleSide, forceSinglePass: true }), wave = mx_noise_float(vec3(positionGeometry.xy.mul(.6), t.mul(.5)));
   film.colorNode = rainbow(r.mul(.28).add(wave.mul(.5)).sub(t.mul(.3))).mul(smoothstep(.3, 3.4, r).mul(.1).add(pow(saturate(sin(r.mul(4.2).add(t.mul(6))).mul(.5).add(.5)), 6).mul(.07)));
   // Two braided rainbow strands, solid so their colours stay strong in front of a bright sky. Light runs along them.
   const flow = pow(sin(a.mul(37.7).sub(t.mul(6))).mul(.5).add(.5), 6), strand = pbr('plastic', { color: '#101010', roughness: .2, rim: .2, emissive: vivid(a.mul(2).sub(t.mul(.25))).mul(flow.mul(.9).add(1.15)).add(vec3(flow.mul(.35))) });

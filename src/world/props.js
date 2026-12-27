@@ -6,12 +6,13 @@ import { U, W, land } from './look.js';
 import { createModels } from './models.js';
 import { plantGeometries, plantMaterial } from './plants.js';
 import { waveTexture } from './noise.js';
+import { Herd } from './join.js';
 import { ROWS, WATER, floorY, topY } from './terrain.js';
 const { attribute, uv, texture, vec2, vec3, vec4, float, mix, smoothstep, saturate, sin, cos, fract, floor, positionGeometry, positionWorld,
-  cameraViewMatrix, cameraProjectionMatrix, cameraPosition, varying, length, pow, max, abs, positionPrevious, Fn } = THREE.TSL;
+  cameraViewMatrix, cameraProjectionMatrix, cameraPosition, varying, length, pow, max, abs, positionPrevious, positionLocal, Fn } = THREE.TSL;
 
 const LIMITS = { tree: 60, tree2: 50, sakura: 40, pine: 50, cypress: 50, bush: 110, grass: 420, flowers: 120, vine: 60, arch: 2, pillar: 14, pillar2: 10, stack: 12, boulder: 46, island: 9, island2: 9, castle: 2, torii: 2, tower: 5, crystal: 40, crystal2: 40, mushroom: 30, foam: 70 };
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _ball = new THREE.Sphere();
 
 let KINDS;
 export function propKinds() {
@@ -31,53 +32,36 @@ function foamMaterial() {
   m.opacityNode = ring.mul(smoothstep(.25, .8, a.w.mul(.7).add(ring.mul(.55)).add(sin(T.mul(1.3).add(d.mul(-9))).mul(.12)))).mul(.85);
   return m;
 }
-export class PropChunk {
-  constructor() {
-    this.group = new THREE.Group(); this.pools = {}; const kinds = propKinds();
-    const make = (g, p, n) => {
-      const m = new THREE.InstancedMesh(g, p.material, n);
-      m.castShadow = p.cast;
-      m.receiveShadow = true;
-      m.count = 0;
-      m.visible = false;
-      m.matrixAutoUpdate = false;
-      this.group.add(m);
-      return m;
-    };
-    for (const k in LIMITS) this.pools[k] = kinds[k].map(p => {
-      const m = make(p.geometry, p, LIMITS[k]);
-      m.far = !p.far ? m : null;
-      if (p.far?.isBufferGeometry) {
-        m.far = make(p.far, p, 1);
-        m.far.instanceMatrix = m.instanceMatrix;
-      }
-      return m;
-    });
-  }
-  // 0 = near, 1 = far: coarser copies of the big things, no grass.
-  lod(i) {
-    if (i === this.level) return;
-    this.level = i;
-    for (const k in this.pools) for (const m of this.pools[k]) {
-      const on = m.count > 0;
-      m.visible = on && (!i || m.far === m);
-      if (m.far && m.far !== m) m.far.visible = on && i === 1;
+// The copies stand still, and their place in the list can change from one picture to the next: the motion vectors must not see that as a jump
+const steady = Fn(() => { positionPrevious.assign(positionLocal); return positionLocal; })();
+const NEAR = 4, FAR = 5;                                        // the most chunks that are drawn in the fine and in the coarse way
+export class PropField {
+  constructor(slots) {
+    this.group = new THREE.Group(); this.near = {}; this.far = {}; this.balls = {}; const kinds = propKinds();
+    for (const k in LIMITS) {
+      const P = kinds[k], how = P[0].far, casts = P.some(p => p.cast), herd = (n, cast) => new Herd(slots, [new THREE.InstancedBufferAttribute(new Float32Array(n * LIMITS[k] * 16), 16)], { casts: cast });
+      const near = this.near[k] = herd(how ? NEAR : slots, casts), far = how?.isBufferGeometry ? this.far[k] = herd(FAR, false) : null; near.always = !how;
+      if (far) { far.parts = near.parts; far.data = near.data; } for (let i = 0; i < slots; i++) near.data[i] = [new Float32Array(LIMITS[k] * 16)];
+      const mesh = (h, g, p, cast) => { const m = new THREE.InstancedMesh(g, p.material, 1); m.instanceMatrix = h.targets[0]; m.castShadow = cast; m.receiveShadow = true; this.group.add(h.add(m, n => { m.count = n; })); };
+      for (const p of P) { p.material.positionNode ??= steady; mesh(near, p.geometry, p, p.cast); if (far) mesh(far, p.far, p, false); }
+      this.balls[k] = new THREE.Sphere(); for (const p of P) { p.geometry.computeBoundingSphere(); this.balls[k].union(p.geometry.boundingSphere); }
     }
   }
+  // fine, coarse, all: the numbers of the chunks, nearest first
+  update(fine, coarse, all, stamp, sight) { for (const k in this.near) { const n = this.near[k]; n.update(n.always ? all : fine, stamp, sight); this.far[k]?.update(coarse, stamp, sight); } }
+}
+export class PropChunk {
+  constructor(field, i) { this.field = field; this.i = i; this.count = {}; }
   put(kind, x, y, z, { yaw = 0, size = 1, tall = 1, tilt = 0 } = {}) {
     if (kind in this.swap) kind = this.swap[kind];
-    const P = kind && this.pools[kind], i = P ? P[0].count : 0;
-    if (!P || i >= LIMITS[kind]) return;
+    if (!kind) return; const n = this.count[kind] ?? 0; if (n >= LIMITS[kind]) return;
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(tilt, yaw, tilt * .6, 'YXZ')), _s.set(size, size * tall, size));
-    for (const m of P) {
-      _m.toArray(m.instanceMatrix.array, i * 16);
-      m.count = i + 1;
-    }
+    _m.toArray(this.field.near[kind].data[this.i][0], n * 16); this.count[kind] = n + 1;
   }
   foam(o, x, z, size) { this.put('foam', x, o.y + WATER + .12, z, { size }); }
   *build(k, terrain, zones) {
     this.swap = zones.swap;
-    for (const n in this.pools) for (const m of this.pools[n]) m.count = 0;
+    this.count = {};
     const r = rng(k * 131 + zones.seed * 7 + 3), rows = terrain.rows, any = () => rows[1 + r.int(ROWS)], yaw = () => r() * TAU, green = ['tree', 'tree2', 'pine', 'cypress'];
     // On the open ground beside the river
     const bank = (o, S, d) => ({ x: o.x + S.sg * d / o.c, y: o.y + floorY(o, S, d), z: o.z });
@@ -171,16 +155,10 @@ export class PropChunk {
     }
     if (mid.p.castle > .8 && mid.p.cloud > .9 && zones.kind(mid.s) === 'clouds') { const s = k % 2 ? 1 : -1, p = spot(mid, s * 118); this.isle(p.x, p.y - 4, p.z, 1.9, r, 1, true); }
     if (k === 2 && land !== 'space') { const o = rows[ROWS >> 1], p = spot(o, 34); this.isle(p.x, p.y + 88, p.z, 1.5, r, 1, true); }
-    for (const n in this.pools) for (const m of this.pools[n]) {
-      if (!m.count) continue;
-      m.instanceMatrix.needsUpdate = true;
-      m.computeBoundingSphere();
-      if (m.far && m.far !== m) {
-        m.far.count = m.count;
-        m.far.boundingSphere = m.boundingSphere;
-      }
+    for (const kind in this.count) {
+      const { near, far, balls } = this.field, p = near[kind].parts[this.i], a = near[kind].data[this.i][0]; p.n = this.count[kind]; p.ball.makeEmpty();
+      for (let j = 0; j < p.n; j++) p.ball.union(_ball.copy(balls[kind]).applyMatrix4(_m.fromArray(a, j * 16))); near[kind].changed(); far[kind]?.changed();
     }
-    this.level = -1;
   }
   // A floating island dressed with trees, crystals and perhaps the castle.
   isle(x, y, z, size, r, sakura = 0, castle = false) {
@@ -239,51 +217,40 @@ function lights() {
   return LIGHTS = { body, quad, wing, L, F, B };
 }
 export class Life {
-  constructor() {
-    const { body, quad, wing, L, F, B } = lights(), make = (g, m, n) => {
-      const q = new THREE.InstancedBufferGeometry();
-      q.index = g.index;
-      q.setAttribute('position', g.attributes.position);
-      if (g.attributes.uv) q.setAttribute('uv', g.attributes.uv);
-      const s = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
-      q.setAttribute('spot', s);
-      q.boundingSphere = new THREE.Sphere();
-      const o = new THREE.Mesh(q, m);
-      o.matrixAutoUpdate = false;
-      return o;
+  static herds(slots) {
+    const { body, quad, wing, L, F, B } = lights(), group = new THREE.Group(), make = (g, m, n) => {
+      const q = new THREE.InstancedBufferGeometry(), s = new THREE.InstancedBufferAttribute(new Float32Array(slots * n * 4), 4);
+      q.index = g.index; q.setAttribute('position', g.attributes.position); if (g.attributes.uv) q.setAttribute('uv', g.attributes.uv); q.setAttribute('spot', s);
+      const h = new Herd(slots, [s]); for (let i = 0; i < slots; i++) h.data[i] = [new Float32Array(n * 4)];
+      group.add(h.add(new THREE.Mesh(q, m), c => { q.instanceCount = c; })); return h;
     };
-    this.group = new THREE.Group();
-    this.lanterns = make(body, L, LANTERNS);
-    this.flies = make(quad, F, FLIES);
-    this.birds = make(wing, B, BIRDS);
-    this.group.add(this.lanterns, this.flies, this.birds);
+    return { group, lanterns: make(body, L, LANTERNS), flies: make(quad, F, FLIES), birds: make(wing, B, BIRDS) };
   }
+  constructor(herds, i) { this.herds = herds; this.i = i; }
   build(k, rows, zones) {
-    const r = rng(k * 17 + zones.seed + 2), box = new THREE.Box3(), v = new THREE.Vector3(), fill = (mesh, n, fn) => {
-      const s = mesh.geometry.attributes.spot;
+    const r = rng(k * 17 + zones.seed + 2), box = new THREE.Box3(), v = new THREE.Vector3(), { lanterns, flies, birds } = this.herds, fill = (herd, n, fn) => {
+      const s = herd.data[this.i][0];
       let c = 0;
       for (let i = 0; i < n; i++) {
         const p = fn(rows[1 + r.int(ROWS)]);
         if (p) {
-          s.array.set(p, c * 4);
+          s.set(p, c * 4);
           c++;
         }
       }
-      mesh.geometry.instanceCount = c;
-      mesh.userData.any = c > 0;
-      s.needsUpdate = true;
+      herd.parts[this.i].n = c; herd.changed();
     };
-    fill(this.lanterns, LANTERNS, o => {
+    fill(lanterns, LANTERNS, o => {
       const S = o.side[r.int(2)], d = 23 + (Math.min(S.w - 8, 95) - 23) * r() ** 1.2;
       return d < 21 || r() > .35 + o.p.lantern ? null : [o.x + S.sg * d / o.c, o.y + r.range(-6, 34), o.z, r()];
     });
-    fill(this.flies, FLIES, o => {
+    fill(flies, FLIES, o => {
       const S = o.side[r.int(2)], d = Math.max(20, S.river - 2) + r() * 26;
       return d > S.w || o.p.cloud > .1 ? null : [o.x + S.sg * d / o.c, o.y + floorY(o, S, d) + r.range(1, 5), o.z, r()];
     });
     let at = null;
     const side = r.sign(), n = r() < .6 ? BIRDS : 0;
-    fill(this.birds, n, o => {
+    fill(birds, n, o => {
       at ??= [o.x + side * r.range(40, 90) / o.c, o.y + r.range(16, 42), o.z];
       return [at[0] + r.range(-9, 9), at[1] + r.range(-4, 4), at[2] + r.range(-9, 9), r() * .24 + (k % 4) * .25];
     });
@@ -291,9 +258,9 @@ export class Life {
       box.expandByPoint(v.set(q.x - 110, q.y - 14, q.z));
       box.expandByPoint(v.set(q.x + 110, q.y + 40, q.z));
     }
-    for (const m of [this.lanterns, this.flies, this.birds]) box.getBoundingSphere(m.geometry.boundingSphere);
+    for (const h of [lanterns, flies, birds]) box.getBoundingSphere(h.parts[this.i].ball);
   }
-  show(night) { const on = (m, v) => { m.visible = v && m.userData.any; }; on(this.lanterns, night > .3); on(this.flies, night > .3); on(this.birds, night < .7); }
+
 }
 
 // Petals (day) and glowing motes (night) in the air around the players. They stand still in the world and wrap around the view.
@@ -312,7 +279,7 @@ export function createAir() {
   const a = T.mul(spot.w.mul(2).add(1.5)).add(spot.w.mul(80)), b = T.mul(spot.x.mul(1.6).add(1)), p = positionGeometry,
     turn = vec3(p.x.mul(cos(a)), p.y.mul(cos(b)).add(p.x.mul(sin(a)).mul(.4)), p.y.mul(sin(b)).add(p.x.mul(sin(a)))),
     view = cameraViewMatrix.mul(vec4(at, 1)).xyz, round = max(G.night, W.air), size = mix(mix(vec3(.17, .12, .15), vec3(.09), G.night), vec3(.085), W.air).mul(spot.w.mul(.7).add(.7));
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }),
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }),
     away = varying(length(at.sub(cameraPosition))), shape = uv().sub(.5).length().mul(2),
     glow = varying(sin(T.mul(2).add(spot.w.mul(200))).mul(.5).add(.5));
   m.vertexNode = cameraProjectionMatrix.mul(mix(cameraViewMatrix.mul(vec4(at.add(turn.mul(size)), 1)), vec4(view.add(p.mul(size)), 1), round));

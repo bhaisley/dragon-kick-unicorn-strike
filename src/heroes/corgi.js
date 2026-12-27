@@ -436,13 +436,13 @@ function capeMaterial(collar) {
 }
 
 function flameMaterial(hot, cool) {
-  const power = uniform(0), v = positionGeometry.z, m = new THREE.MeshBasicNodeMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  const power = uniform(0), v = positionGeometry.z, m = new THREE.MeshBasicNodeMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true });
   const face = pow(saturate(abs(dot(normalView, positionViewDirection))), 1.4), lick = mx_noise_float(vec3(positionGeometry.xy.mul(50), v.mul(4).sub(G.time.mul(11)))).mul(.6).add(.7), body = saturate(v.oneMinus()).mul(lick).mul(face);
   m.colorNode = mix(rgb(cool).mul(1.5), rgb(hot).mul(1.8), smoothstep(.34, .0, v).mul(face)).mul(body).mul(power).mul(1.5); m.userData.power = power; return m;
 }
 // A cone of spiralling energy in front of the nose while drilling through robots.
 function drillMaterial(collar) {
-  const power = uniform(0), m = new THREE.MeshBasicNodeMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }), v = uv().y, a = uv().x;
+  const power = uniform(0), m = new THREE.MeshBasicNodeMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }), v = uv().y, a = uv().x;
   const band = fract(a.mul(3).add(v.mul(2.2)).sub(G.time.mul(4))), line = smoothstep(.35, .95, band).mul(smoothstep(1, .96, band)), fade = smoothstep(0, .45, v).mul(smoothstep(1, .9, v)), edge = float(1).sub(abs(dot(normalView, positionViewDirection)));
   m.colorNode = mix(rgb(collar), vec3(1, .95, .85), pow(line, 4).mul(.45)).mul(line.mul(1.5).add(edge.mul(.35))).mul(fade).mul(power); m.userData.power = power; return m;
 }

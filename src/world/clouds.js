@@ -8,6 +8,7 @@ import { clamp, noise3 } from '../lib/util.js';
 import { U, haze } from './look.js';
 import { noiseTexture, volumeTexture } from './noise.js';
 import { CHUNK } from './terrain.js';
+import { Herd, Sheet } from './join.js';
 const { attribute, uv, uniform, texture, texture3D, vec2, vec3, vec4, float, int, mix, smoothstep, saturate, dot, max, pow, exp, sin, cos, normalize,
   length, fract, step, Fn, Loop, If, Break, positionWorld, positionGeometry, normalWorldGeometry, cameraPosition, cameraViewMatrix,
   cameraProjectionMatrix, screenCoordinate, interleavedGradientNoise, atan, asin, varying } = THREE.TSL;
@@ -111,59 +112,43 @@ export function bakePuffs(renderer, size = 1024) {
 
 const QUAD = new THREE.PlaneGeometry(2, 2);
 // A pool of soft billboards that always face whichever camera draws them. `spot`: xyz + size, `kind`: picture, turn, opacity, stretch.
+const MOST = 320;
 export class Puffs {
-  constructor(material, max) {
-    const g = this.geometry = new THREE.InstancedBufferGeometry();
-    g.index = QUAD.index;
-    g.setAttribute('position', QUAD.attributes.position);
-    g.setAttribute('uv', QUAD.attributes.uv);
-    this.max = max;
-    this.spot = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
-    this.kind = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
-    g.setAttribute('spot', this.spot);
-    g.setAttribute('kind', this.kind);
-    g.boundingSphere = new THREE.Sphere();
-    this.mesh = new THREE.Mesh(g, material); this.mesh.matrixAutoUpdate = false; this.list = [];
+  // One mesh for all chunks, the farthest chunk first
+  static herd(slots, material) {
+    const g = new THREE.InstancedBufferGeometry(), at = k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(slots * MOST * 4), 4); g.setAttribute(k, a); return a; };
+    g.index = QUAD.index; g.setAttribute('position', QUAD.attributes.position); g.setAttribute('uv', QUAD.attributes.uv);
+    const h = new Herd(slots, [at('spot'), at('kind')], { back: true }), m = h.add(new THREE.Mesh(g, material), n => { g.instanceCount = n; }); m.renderOrder = -1000; return h;
   }
+  constructor(herd, i) { this.herd = herd; this.i = i; this.list = []; [this.spot, this.kind] = herd.data[i] = [new Float32Array(MOST * 4), new Float32Array(MOST * 4)]; }
   clear() { this.list.length = 0; }
-  add(x, y, z, size, picture = 0, turn = 0, opacity = 1, wide = 1) { if (this.list.length < this.max) this.list.push([x, y, z, size, picture, turn, opacity, wide]); }
+  // picture: 0 to 3, and the same plus 4 for spray that rises and fades
+  add(x, y, z, size, picture = 0, turn = 0, opacity = 1, wide = 1) { if (this.list.length < MOST) this.list.push([x, y, z, size, picture, turn, opacity, wide]); }
   // Farthest first for a camera flying towards -z, so they blend in the right order without sorting per frame.
-  commit(k) {
-    this.list.sort((a, b) => a[2] - b[2]); const box = new THREE.Box3(), v = new THREE.Vector3(); let big = 0;
-    this.list.forEach((p, i) => {
-      this.spot.array.set(p.slice(0, 4), i * 4);
-      this.kind.array.set(p.slice(4), i * 4);
-      box.expandByPoint(v.set(p[0], p[1], p[2]));
-      big = Math.max(big, p[3] * p[7]);
-    });
-    this.spot.needsUpdate = this.kind.needsUpdate = true;
-    this.geometry.instanceCount = this.list.length;
-    this.mesh.visible = this.list.length > 0;
-    if (this.list.length) {
-      box.getBoundingSphere(this.geometry.boundingSphere);
-      this.geometry.boundingSphere.radius += big * 1.5;
-    }
-    this.mesh.renderOrder = -1000 - k;
+  commit() {
+    this.list.sort((a, b) => a[2] - b[2]); const box = new THREE.Box3(), v = new THREE.Vector3(), p = this.herd.parts[this.i]; let big = 0;
+    this.list.forEach((q, i) => { this.spot.set(q.slice(0, 4), i * 4); this.kind.set(q.slice(4), i * 4); box.expandByPoint(v.set(q[0], q[1], q[2])); big = Math.max(big, q[3] * q[7]); });
+    p.n = this.list.length; if (p.n) { box.getBoundingSphere(p.ball); p.ball.radius += big * 1.5; } this.herd.changed();
   }
 }
-export function puffMaterial(map, { near = [4, 20], bright = 1, rise = 0 } = {}) {
+export function puffMaterial(map) {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }), spot = attribute('spot', 'vec4'), kind = attribute('kind', 'vec4'), T = G.time;
-  const drift = rise ? fract(T.mul(rise).add(kind.y.mul(3.7))) : float(0),
-    centre = spot.xyz.add(vec3(sin(T.mul(.13).add(kind.y.mul(9))).mul(spot.w.mul(.05)), rise ? drift.mul(spot.w.mul(1.1)) : sin(T.mul(.21).add(kind.y.mul(5))).mul(.4), 0)),
-    keep = step(fract(kind.y.mul(37.7)), U.puffs), size = (rise ? spot.w.mul(drift.mul(.7).add(.6)) : spot.w).mul(keep);
+  const spray = step(3.5, kind.x), drift = fract(T.mul(.16).add(kind.y.mul(3.7))),
+    centre = spot.xyz.add(vec3(sin(T.mul(.13).add(kind.y.mul(9))).mul(spot.w.mul(.05)), mix(sin(T.mul(.21).add(kind.y.mul(5))).mul(.4), drift.mul(spot.w.mul(1.1)), spray), 0)),
+    keep = step(fract(kind.y.mul(37.7)), U.puffs), size = spot.w.mul(mix(float(1), drift.mul(.7).add(.6), spray)).mul(keep);
   const c = cos(kind.y), s = sin(kind.y), p = positionGeometry.xy,
     corner = vec2(p.x.mul(c).sub(p.y.mul(s)), p.x.mul(s).add(p.y.mul(c))).mul(vec2(kind.w, 1)).mul(size),
     view = cameraViewMatrix.mul(vec4(centre, 1)).xyz.add(vec3(corner, 0));
   m.vertexNode = cameraProjectionMatrix.mul(vec4(view, 1));
   const world = varying(centre), dist = varying(length(cameraPosition.sub(centre))),
-    L = varying(cameraViewMatrix.mul(vec4(G.sunDir, 0)).xyz), air = varying(haze(centre)), pic = kind.x.add(.01),
+    L = varying(cameraViewMatrix.mul(vec4(G.sunDir, 0)).xyz), air = varying(haze(centre)), pic = kind.x.sub(spray.mul(4)).add(.01), fresh = varying(vec2(spray, mix(float(1), drift.mul(drift.oneMinus()).mul(3.6), spray))),
     cell = vec2(fract(pic.mul(.5)).mul(2).floor(), pic.mul(.5).floor());
   const t = texture(map, varying(uv().add(cell).mul(.5))).toVar(), l = vec2(L.x.mul(c).add(L.y.mul(s)), L.y.mul(c).sub(L.x.mul(s))), w = vec3(l.x.mul(l.x), l.y.mul(l.y), L.z.mul(L.z));
   const from = mix(t.g, t.r, smoothstep(-.1, .1, l.x)).mul(w.x).add(mix(t.b.oneMinus().mul(.45), t.b, smoothstep(-.1, .1, l.y)).mul(w.y)).add(mix(t.a.oneMinus().mul(.3).add(t.b.mul(.35)).add(.2), t.r.add(t.g).mul(.5).add(.25), smoothstep(-.1, .1, L.z)).mul(w.z));
   const back = pow(saturate(L.z.negate()), 3).mul(t.a.oneMinus().mul(.28).add(.1)),
-    col = U.light.mul(from.mul(from.mul(.12).add(.1)).add(back.mul(.6))).add(mix(U.zen.mul(.55).add(U.mid.mul(.3)), U.mid.mul(.4).add(U.hor.mul(.4)), t.b).mul(t.b.mul(.35).add(.55))).mul(bright);
+    col = U.light.mul(from.mul(from.mul(.12).add(.1)).add(back.mul(.6))).add(mix(U.zen.mul(.55).add(U.mid.mul(.3)), U.mid.mul(.4).add(U.hor.mul(.4)), t.b).mul(t.b.mul(.35).add(.55))).mul(fresh.x.mul(.05).add(1));
   m.colorNode = mix(col, air.rgb, air.a.mul(.9));
-  m.opacityNode = t.a.mul(kind.z).mul(smoothstep(near[0], near[1], dist)).mul(rise ? drift.mul(drift.oneMinus()).mul(3.6) : 1).mul(smoothstep(1100, 800, dist));
+  m.opacityNode = t.a.mul(kind.z).mul(smoothstep(mix(float(4), float(3), fresh.x), mix(float(20), float(14), fresh.x), dist)).mul(fresh.y).mul(smoothstep(1100, 800, dist));
   return m;
 }
 
@@ -192,28 +177,18 @@ const domes = (x, z, size, seed) => {
 };
 let SEAI;
 export class CloudSea {
-  constructor(material) {
+  static sheet(slots, material) {
     if (!SEAI) {
       const I = [];
       for (let r = 0; r < SR - 1; r++) for (let j = 0; j < X.length - 1; j++) {
         const a = r * X.length + j, c = a + X.length;
         I.push(a, a + 1, c, a + 1, c + 1, c);
       }
-      SEAI = new THREE.BufferAttribute(new Uint16Array(I), 1);
+      SEAI = new Uint16Array(I);
     }
-    const n = SR * X.length, g = this.geometry = new THREE.BufferGeometry(), at = (k, s) => {
-      const a = new THREE.BufferAttribute(new Float32Array(n * s), s);
-      g.setAttribute(k, a);
-      return a.array;
-    };
-    this.pos = at('position', 3);
-    this.nor = at('normal', 3);
-    this.puff = at('puff', 1);
-    g.setIndex(SEAI);
-    g.boundingSphere = new THREE.Sphere();
-    this.H = new Float32Array((SR + 2) * (X.length + 2));
-    this.mesh = new THREE.Mesh(g, material); this.mesh.matrixAutoUpdate = false;
+    return new Sheet(slots, SR * X.length, { position: 3, normal: 3, puff: 1 }, material, { most: SEAI.length * slots });
   }
+  constructor(sheet, i) { this.sheet = sheet; this.i = i; this.pos = sheet.array(i, 'position'); this.nor = sheet.array(i, 'normal'); this.puff = sheet.array(i, 'puff'); }
   static height(x, z) { const w = 7 * noise3(x * .02, z * .02, 3); return domes(x + w, z - w, 54, 1) * 17 + domes(x - w, z + w, 21, 5) * 7 + 3 * noise3(x * .009, z * .009, 8); }
   *build(path, zones, z0) {
     const o = {}, box = new THREE.Box3(), v = new THREE.Vector3(), step = CHUNK / (SR - 1), rows = []; let show = false;
@@ -222,7 +197,6 @@ export class CloudSea {
       if (zones.at(o.s).cloud > .02) show = true;
       rows.push({ x: o.x, y: o.y, c: o.c, z: z0 - r * step });
     }
-    this.mesh.visible = show;
     if (!show) return;
     for (let r = 0, i = 0; r < SR; r++) {
       const q = rows[r];
@@ -241,8 +215,7 @@ export class CloudSea {
       box.expandByPoint(v.set(q.x - 640, q.y, q.z));
       box.expandByPoint(v.set(q.x + 640, q.y, q.z));
     }
-    box.getBoundingSphere(this.geometry.boundingSphere);
-    for (const k in this.geometry.attributes) this.geometry.attributes[k].needsUpdate = true;
+    box.getBoundingSphere(this.sheet.parts[this.i].ball); this.sheet.filled(this.i, SEAI);
   }
 }
 export function cloudSeaMaterial() {

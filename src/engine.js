@@ -14,7 +14,7 @@
 import * as THREE from '../vendor/three.js';
 import { G } from './lib/materials.js';
 import { clamp, damp } from './lib/util.js';
-const { pass, mrt, output, velocity, normalView, metalness, roughness, vec2, vec3, vec4, float, int, uniform, sample, screenUV, uv, packNormalToRGB, unpackRGBToNormal, builtinAOContext, builtinShadowContext, renderOutput, mix, smoothstep, length, dot, fract, sin, saturate, max, min, Fn, Loop, luminance, time, interleavedGradientNoise, screenCoordinate, texture, color, context } = THREE.TSL;
+const { pass, mrt, output, velocity, normalView, metalness, roughness, vec2, vec3, vec4, float, int, uniform, sample, screenUV, uv, packNormalToRGB, unpackRGBToNormal, builtinAOContext, builtinShadowContext, renderOutput, mix, smoothstep, length, dot, fract, sin, saturate, max, min, Fn, Loop, luminance, time, interleavedGradientNoise, screenCoordinate, texture, color, context, diffuseColor } = THREE.TSL;
 
 export const TIERS = {
   //        res scale, shadow map, pre-pass effects,            blur taps         most pixels drawn (screens with more get a slightly softer picture)
@@ -31,6 +31,17 @@ const splitTier = t => ({ ...t, scale: t.scale * .86, rays: 0, ssr: t.shadow > 2
 const plain = THREE.NodeBuilder.prototype.generateConst;
 THREE.NodeBuilder.prototype.generateConst = function (type, value = null) { const s = plain.call(this, type, value); return type === 'float' && this.renderer.backend.isWebGPUBackend && /^-?[\d.]+(e[+-]?\d+)?$/i.test(s) ? s + 'f' : s; };
 
+// Programs take most of the loading time, so they contain only what they draw. The pre-pass writes normals, movement and metalness: it needs
+// no light, no fog, no varnish, and no colour unless a material has holes in it. The same goes for shadows, which are only a depth.
+const inPre = b => !!b.renderer.getMRT()?.outputNodes.velocity, solid = m => !m.alphaTest && !m.alphaTestNode && !m.maskNode && !m.alphaHash;
+{
+  const N = THREE.NodeMaterial.prototype, skip = (proto, name, bare, when = inPre) => { const full = proto[name]; proto[name] = function (b, ...rest) { return when(b, this) ? bare.call(this, b, ...rest) : full.call(this, b, ...rest); }; };
+  skip(N, 'setupLighting', () => vec3(0)); skip(N, 'setupOutput', (b, out) => out); skip(N, 'setupAmbientOcclusion', () => {}, (b, m) => inPre(b) || m.name === 'ShadowMaterial'); skip(N, 'setupDiffuseColor', () => { diffuseColor.assign(vec4(0, 0, 0, 1)); }, (b, m) => inPre(b) && solid(m));
+  skip(THREE.MeshPhysicalNodeMaterial.prototype, 'setupVariants', THREE.MeshStandardNodeMaterial.prototype.setupVariants);
+  // Shadows are the same for every view. Drawn with the context of one view, their programs would be thrown away and made again whenever the number of players changes.
+  const S = THREE.ShadowNode.prototype, cast = S.updateShadow, none = context({}); S.updateShadow = function (frame) { const r = frame.renderer, was = r.contextNode; r.contextNode = none; try { cast.call(this, frame); } finally { r.contextNode = was; } };
+}
+
 // three.js remembers each object's last matrix per draw, which breaks object motion vectors when two views
 // are drawn in one frame. Keep our own record, advanced once per frame.
 let tick = 0; const moves = new WeakMap();
@@ -45,10 +56,18 @@ THREE.VelocityNode.prototype.update = function (frame) {
 
 export async function createEngine({ canvas, quality = 'high', auto = true, forceWebGL = false, dpr = null } = {}) {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL, powerPreference: 'high-performance' });
+  const casts = renderer._getShadowNodes; renderer._getShadowNodes = function (m) { const c = casts.call(this, m); if (solid(m) && !m.castShadowNode && !m.maskShadowNode) c.colorNode = null; return c; };
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
   await renderer.init();
   const webgpu = !!renderer.backend.isWebGPUBackend;
+  // While the game loads, the graphics card builds many programs side by side. Whatever has none yet is left out of the picture.
+  // A program that is thrown away while it is still being built (three.js does that now and then) goes only once it is finished, because WebGL 2 would wait for it for ever.
+  let jobs = null; const back = renderer.backend, make = back.createRenderPipeline, scrap = back.destroyPipeline, busy = new Map();
+  back.createRenderPipeline = function (o, list = null) {
+    if (list || !jobs) return make.call(this, o, list); const own = [], p = o.pipeline; make.call(this, o, own); if (own.length) { const job = own[0].then(() => { busy.delete(p); }); busy.set(p, job); jobs.push(job); }
+  };
+  back.destroyPipeline = function (p) { const job = busy.get(p); if (job) job.then(() => scrap.call(this, p)); else scrap.call(this, p); };
 
   const scene = new THREE.Scene(); scene.matrixWorldAutoUpdate = false;      // render() places everything once per picture; three.js would do it again for every pass
   // three.js uploads every changed value of an object by itself, ten to fifteen small writes each. One write per object is much cheaper.
@@ -87,8 +106,8 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
     let img, vel, depth;
     if (tier.taa) {
       const pre = pass(scene, camera); passes.push(pre); pre.setResolutionScale(tier.scale); pre.transparent = false;
-      // Where building programs is slow, split screen draws the metalness too, unused, because that saves building a third of them again
-      const metal = tier.ssr || (sluggish && TIERS[name].ssr);
+      // Split screen draws the metalness too, unused, because then it needs no programs of its own for this pass
+      const metal = TIERS[name].ssr;
       pre.setMRT(preMRT[+!!metal] ??= mrt({ output: packNormalToRGB(normalView), velocity, ...(metal ? { metalrough: vec2(metalness, roughness) } : {}) }));
       pre.getTexture('output').type = THREE.UnsignedByteType; if (metal) pre.getTexture('metalrough').type = THREE.UnsignedByteType;
       const nrm = sample(u => unpackRGBToNormal(pre.getTextureNode().sample(u)));
@@ -96,7 +115,7 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
       let ctx = null; const join = c => { ctx = ctx ? ctx.context ? { ...ctx, ...c } : c : c; };
       if (tier.ao) { const a = ao_(depth, nrm, camera); passes.push(a); join(builtinAOContext(a.getTextureNode().sample(screenUV).r)); }
       if (tier.contact) {
-        const c = THREE.sss(depth, camera, sun); c.maxDistance.value = .7; c.thickness.value = .12; c.quality.value = .35; c.useTemporalFiltering = true; c.resolutionScale = .5; passes.push(c);
+        const c = once(THREE.sss(depth, camera, sun)); c.maxDistance.value = .7; c.thickness.value = .12; c.quality.value = .35; c.useTemporalFiltering = true; c.resolutionScale = .5; passes.push(c);
         const sh = builtinShadowContext(c.getTextureNode().sample(screenUV).r, sun);
         main.contextNode = ctx ? sh.context ? context({ ...ctx.value, ...sh.value }) : sh : sh;
       } else if (ctx) main.contextNode = ctx;
@@ -104,12 +123,12 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
       let lit = main.getTextureNode();
       if (tier.ssr) {
         const mr = pre.getTextureNode('metalrough');
-        const r = THREE.ssr(lit, depth, nrm, { metalnessNode: mr.r, roughnessNode: mr.g, reflectNonMetals: true, camera });
+        const r = once(THREE.ssr(lit, depth, nrm, { metalnessNode: mr.r, roughnessNode: mr.g, reflectNonMetals: true, camera }));
         r.maxDistance.value = 60; r.thickness.value = 1.2; r.quality.value = .35; r.intensity.value = .7; r.resolutionScale = .5; r.maxLuminance.value = 6; passes.push(r);
         lit = lit.add(vec4(r.rgb, 0));
       }
       if (tier.rays) {
-        const g = THREE.godrays(depth, camera, sun); g.raymarchSteps.value = 32; g.density.value = .35; g.maxDensity.value = .45; g.resolutionScale = .5; passes.push(g);
+        const g = once(THREE.godrays(depth, camera, sun)); g.raymarchSteps.value = 32; g.density.value = .35; g.maxDensity.value = .45; g.resolutionScale = .5; passes.push(g);
         lit = lit.add(vec4(vec3(G.sunColor).mul(g.getTextureNode().sample(screenUV).r.mul(.16)), 0));
       }
       const taa = tier.scale < 1 ? THREE.taau(lit, depth, vel, camera) : THREE.traa(lit, depth, vel, camera);
@@ -145,7 +164,9 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
     })();
     pipeline.outputNode = out;
   }
-  const ao_ = (depth, nrm, camera) => { const a = THREE.ao(depth, nrm, camera); a.radius.value = .9; a.thickness.value = 1; a.scale.value = 1.25; a.samples.value = 8; a.resolutionScale = .5; a.useTemporalFiltering = true; return a; };
+  // The program of an effect is made once. Left alone, three.js makes that of the ambient occlusion again for every material that is lit with it, over eighty times in all.
+  const once = node => { const make = node.setup; let done; node.setup = function (b) { return done ??= make.call(this, b); }; return node; };
+  const ao_ = (depth, nrm, camera) => { const a = once(THREE.ao(depth, nrm, camera)); a.radius.value = .9; a.thickness.value = 1; a.scale.value = 1.25; a.samples.value = 8; a.resolutionScale = .5; a.useTemporalFiltering = true; return a; };
 
   let w = 0, h = 0, copy = null, size = 0;
   // Split screen uses two canvases side by side. WebGPU can draw to both; WebGL2 draws the left view first and copies it across.
@@ -222,9 +243,10 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
     renew(two = split) { const up = ORDER[ORDER.indexOf(name) + 1]; if (!autoOn) return; if (due.has(two)) drop(); else if (!size && !late && sure <= 0 && up && up !== 'ultra' && !(fell[up] > 1)) setQuality(up); },
     get auto() { return autoOn; }, set auto(v) { autoOn = v; },
     // One picture for the loading screen. It counts as a frame of its own, and it is done when the graphics card is done with it.
-    async draw() {
-      renderer._nodes.nodeFrame.update(); api.render(1 / 60, 16);
-      if (webgpu) await Promise.race([renderer.backend.device.queue.onSubmittedWorkDone(), new Promise(done => setTimeout(done, 30000))]);
+    // With a list, the programs it needs are only ordered: the list gets a promise for each of them, and there is nothing to wait for here.
+    async draw(list = null) {
+      jobs = list; renderer._nodes.nodeFrame.update(); try { api.render(1 / 60, 16); } finally { jobs = null; }
+      if (webgpu && !list) await Promise.race([renderer.backend.device.queue.onSubmittedWorkDone(), new Promise(done => setTimeout(done, 30000))]);
     },
     // dt: game seconds (for time), real: wall-clock milliseconds since the last frame (for quality control)
     render(dt, real = 16) {

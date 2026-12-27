@@ -385,7 +385,7 @@ function bossMaterials(lamps, parts, skin) {
     arcs = pow(web, 9).mul(smoothstep(0, .5, nv)), orb = exp(r2.mul(-5)).mul(.8).add(arcs.mul(1.1)).add(nv.mul(.22));
   const body = mix(flame, orb, fx.x), white = mix(pow(saturate(flame), 3).mul(.7), exp(r2.mul(-13)).mul(.75), fx.x);
   e.colorNode = vec4(mix(attribute('color', 'vec3'), vec3(1, .95, .85), white).mul(body).mul(level).mul(2.6), 1);
-  Object.assign(e, { blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  Object.assign(e, { blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true });
   // Cockpit glass: clear when you look straight in, mirror-like at the edges.
   const glass = mats.glass = pbr('plastic', { color: '#0c1a20', transparent: true, roughness: .04, vary: 0, bump: 0, coat: 1, rim: .5 }),
     edge = pow(float(1).sub(face), 2.5);
@@ -410,7 +410,7 @@ function particles(count, time, perPuff = 12, perSpark = 14) {
   };
   // look: kind, size, spark power, speed
   const sd = attribute('seed', 'vec4'), id = int(sd.x.add(.5)), E = pos.element(id), D = dir.element(id), K = look.element(id), corner = positionGeometry.xy;
-  const make = () => Object.assign(new THREE.MeshBasicNodeMaterial(), { transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  const make = () => Object.assign(new THREE.MeshBasicNodeMaterial(), { transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true });
   const puff = make(); {
     const t = fract(time.mul(mix(float(.75), float(.42), K.x)).add(sd.y)), out = float(1).sub(exp(t.mul(-2.6))),
       spread = vec3(sd.z.sub(.5), sd.w.sub(.5), fract(sd.z.mul(7.3)).sub(.5));

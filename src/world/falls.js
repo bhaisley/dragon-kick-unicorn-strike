@@ -6,27 +6,17 @@ import { U, W } from './look.js';
 import { noiseTexture } from './noise.js';
 import { ROWS, STEP, WATER } from './terrain.js';
 import { SEA } from './clouds.js';
+import { Sheet } from './join.js';
 const { attribute, texture, vec2, vec3, mix, smoothstep, saturate, normalize, pow, dot, positionWorld, cameraPosition } = THREE.TSL;
 
-const MAX = 4, COLS = 7;
+const MAX = 4, COLS = 7, CAP = MAX * 48 * COLS;
 export class Falls {
-  constructor(material, spray) {
-    this.spray = spray;
-    this.cap = MAX * 48 * COLS;
-    const g = this.geometry = new THREE.BufferGeometry(), at = (k, s) => {
-      const a = new THREE.BufferAttribute(new Float32Array(this.cap * s), s);
-      g.setAttribute(k, a);
-      return a.array;
-    };
-    this.pos = at('position', 3);
-    this.run = at('run', 4);
-    this.hor = at('horizon', 3);
-    g.setIndex(new THREE.BufferAttribute(new Uint16Array(this.cap * 6), 1));
-    g.boundingSphere = new THREE.Sphere();
-    this.mesh = new THREE.Mesh(g, material); this.mesh.matrixAutoUpdate = false; this.mesh.renderOrder = -900;
+  static sheet(slots, material) { return new Sheet(slots, CAP, { position: 3, run: 4, horizon: 3 }, material, { back: true, order: -900, most: CAP * 6 * slots }); }
+  constructor(sheet, i, spray) {
+    this.sheet = sheet; this.i = i; this.spray = spray; this.pos = sheet.array(i, 'position'); this.run = sheet.array(i, 'run'); this.hor = sheet.array(i, 'horizon'); this.index = new Uint16Array(CAP * 6);
   }
   build(k, terrain, zones) {
-    const r = rng(k * 53 + zones.seed * 3 + 1), I = this.geometry.index.array, box = new THREE.Box3(), v = new THREE.Vector3(); let n = 0, q = 0, count = 0; this.spray.clear();
+    const r = rng(k * 53 + zones.seed * 3 + 1), I = this.index, box = new THREE.Box3(), v = new THREE.Vector3(); let n = 0, q = 0, count = 0;
     for (let f = 0; f < MAX; f++) {
       const half = 2 + r.int(2), row = 3 + half + r.int(ROWS - 8 - half * 2), side = r.int(2), chance = r(), o = terrain.rows[row + 1], S = o.side[side];
       if (chance > o.p.falls * .62 || (o.p.cloud > .05 && o.p.cloud < .95)) continue;
@@ -70,7 +60,7 @@ export class Falls {
       }
       count++;
       const last = prof[prof.length - 1];
-      for (let i = 0; i < 11; i++) this.spray.add(o.x + S.sg * (last.d - r.range(0, 5)) / o.c + Math.tan(o.h) * 0, o.y + floor + r.range(-1, 2.5), z + r.range(-1.2, 1.2) * w, r.range(2.6, 5.4) * (.8 + half * .25), r.int(4), r() * 6, r.range(.3, .6), 1.15);
+      for (let i = 0; i < 11; i++) this.spray.add(o.x + S.sg * (last.d - r.range(0, 5)) / o.c + Math.tan(o.h) * 0, o.y + floor + r.range(-1, 2.5), z + r.range(-1.2, 1.2) * w, r.range(2.6, 5.4) * (.8 + half * .25), 4 + r.int(4), r() * 6, r.range(.3, .6), 1.15);
     }
     // Spray where the river drops off the edge of the world
     for (let i = 2; i < ROWS; i++) {
@@ -79,21 +69,15 @@ export class Falls {
         const o = terrain.rows[i];
         for (let j = 0; j < 22; j++) {
           const S = o.side[r.int(2)];
-          this.spray.add(o.x + S.sg * r() * S.river / o.c, o.y + SEA + r.range(-2, 5), o.z + (a < .5 ? -1 : 1) * r.range(2, 15), r.range(5, 11), r.int(4), r() * 6, r.range(.3, .6), 1.3);
+          this.spray.add(o.x + S.sg * r() * S.river / o.c, o.y + SEA + r.range(-2, 5), o.z + (a < .5 ? -1 : 1) * r.range(2, 15), r.range(5, 11), 4 + r.int(4), r() * 6, r.range(.3, .6), 1.3);
         }
       }
     }
-    this.spray.commit(k);
-    this.mesh.visible = count > 0;
-    if (!count) return;
-    this.geometry.setDrawRange(0, q);
-    this.geometry.index.needsUpdate = true;
-    box.getBoundingSphere(this.geometry.boundingSphere);
-    for (const a in this.geometry.attributes) this.geometry.attributes[a].needsUpdate = true;
+    if (count) { box.getBoundingSphere(this.sheet.parts[this.i].ball); this.sheet.filled(this.i, I, q); }
   }
 }
 export function fallMaterial() {
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     run = attribute('run', 'vec4'), n = noiseTexture(), T = G.time.mul(W.flow), x = run.x.mul(run.z);
   const fast = run.y.mul(.022).sub(T.mul(.62)), a = texture(n, vec2(x.mul(.11), fast)).toVar(),
     b = texture(n, vec2(x.mul(.31).add(.4), run.y.mul(.05).sub(T.mul(1.05)))).toVar(),

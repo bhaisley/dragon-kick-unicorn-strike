@@ -5,34 +5,27 @@ import { waveTexture, noiseTexture } from './noise.js';
 import { ROWS, STEP, WATER, rockLayer, canyonSun } from './terrain.js';
 import { U, W } from './look.js';
 import { clamp } from '../lib/util.js';
+import { Sheet } from './join.js';
 const { attribute, texture, vec2, vec3, vec4, float, mix, smoothstep, saturate, positionWorld, cameraPosition, cameraViewMatrix, normalize, reflect, max,
   abs, dot, pow, pmremTexture, sin, cos, Fn } = THREE.TSL;
 
 const HALF = [0, .12, .26, .42, .58, .72, .84, .93, 1], COLS = HALF.length * 2 - 1;
 let INDEX;
 export class WaterChunk {
-  constructor(material) {
+  static sheet(slots, material) {
     if (!INDEX) {
       const I = [];
       for (let r = 0; r < ROWS - 1; r++) for (let j = 0; j < COLS - 1; j++) {
         const a = r * COLS + j, c = a + COLS;
         I.push(a, a + 1, c, a + 1, c + 1, c);
       }
-      INDEX = new THREE.BufferAttribute(new Uint16Array(I), 1);
+      INDEX = new Uint16Array(I);
     }
-    const n = ROWS * COLS, g = this.geometry = new THREE.BufferGeometry(), at = (k, s) => {
-      const a = new THREE.BufferAttribute(new Float32Array(n * s), s);
-      g.setAttribute(k, a);
-      return a.array;
-    };
-    this.pos = at('position', 3);
-    this.nor = at('normal', 3);
-    this.flow = at('flow', 4);
-    this.walls = at('walls', 4);
-    this.hor = at('horizon', 3);
-    g.setIndex(INDEX);
-    g.boundingSphere = new THREE.Sphere();
-    this.mesh = new THREE.Mesh(g, material); this.mesh.receiveShadow = true; this.mesh.matrixAutoUpdate = false;
+    return new Sheet(slots, ROWS * COLS, { position: 3, normal: 3, flow: 4, walls: 4, horizon: 3 }, material, { shaded: true, most: INDEX.length * slots });
+  }
+  constructor(sheet, i) {
+    this.sheet = sheet; this.i = i; this.pos = sheet.array(i, 'position'); this.nor = sheet.array(i, 'normal');
+    this.flow = sheet.array(i, 'flow'); this.walls = sheet.array(i, 'walls'); this.hor = sheet.array(i, 'horizon');
   }
   build(rows, z0) {                                   // rows: the sections already worked out by the terrain chunk
     const box = new THREE.Box3(), v = new THREE.Vector3(); let show = false;
@@ -46,7 +39,7 @@ export class WaterChunk {
         this.hor.set([o.side[0].h / Math.max(2, x + o.side[0].rim), o.side[1].h / Math.max(2, o.side[1].rim - x), o.h], i * 3);
       }
     }
-    this.mesh.visible = show; box.getBoundingSphere(this.geometry.boundingSphere); for (const k in this.geometry.attributes) this.geometry.attributes[k].needsUpdate = true;
+    box.getBoundingSphere(this.sheet.parts[this.i].ball); this.sheet.filled(this.i, show ? INDEX : null);
   }
 }
 

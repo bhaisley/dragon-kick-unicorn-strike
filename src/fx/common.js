@@ -36,7 +36,7 @@ export function plainColor(c) { let v = plain.get(c); if (c?.isColor) return c; 
 // One material can so mix solid shapes, smoke and pure light, and light stays readable over a bright sky.
 export function fxMaterial({ vertex, fragment, side = THREE.DoubleSide, depthTest = true, depthWrite = false }) {
   const m = new THREE.NodeMaterial();
-  Object.assign(m, { transparent: true, depthWrite, depthTest, side, fog: false, lights: false, toneMapped: false });
+  Object.assign(m, { transparent: true, depthWrite, depthTest, side, forceSinglePass: true, fog: false, lights: false, toneMapped: false });
   Object.assign(m, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
   m.vertexNode = vertex; m.fragmentNode = fragment; return m;
 }

@@ -117,15 +117,23 @@ async function boot() {
    input.onpad = () => { if (game.screen === 'play' && !paused && input.pads.length < (boot.pads ?? 0)) pause(); boot.pads = input.pads.length; devices(); };
   const fit = () => engine.resize(innerWidth, innerHeight); engine.onresize = () => { idle = 0; }; addEventListener('resize', fit); fit();
   try { await document.fonts.load('400 40px "Dela Gothic One"', 'POW!'); } catch { /* drawn in another font */ } fx.prepareWords(engine.renderer, COMIC);
-  // Draw every robot, boss and effect once behind the loading screen, so nothing stutters the first time it shows up
-  // A few things at a time, so that the bar keeps moving: the graphics card builds a program for everything it draws first, which takes Firefox on Windows a quarter of a second for each
-  const draw = async (from, to) => {
+  // Draw every robot, boss and effect once behind the loading screen, so nothing stutters the first time it shows up.
+  // First everything is only looked at, a few things at a time so that the bar keeps moving. That orders a program for each kind of thing, and
+  // the graphics card builds them side by side. When all are there, everything is drawn once, for one player and for two.
+  // Firefox builds them one after the other all the same, and holds up everything else meanwhile, so there only a few are ordered at a time.
+  const jobs = [], most = /firefox/i.test(navigator.userAgent) ? 6 : 1e3; let built = 0; const open = []; const order = async (from, to) => {
     const all = []; engine.scene.traverse(o => { if (o.isMesh || o.isSprite || o.isPoints || o.isLine) { all.push([o, o.layers.mask]); o.layers.mask = 0; } });
-    for (let i = 0, n = 4; i < all.length; i += n, n = took < 250 ? n * 2 : took > 700 ? Math.max(1, n >> 1) : n) { for (const [o, m] of all.slice(i, i + n)) o.layers.mask = m; const t = performance.now(); await engine.draw(); var took = performance.now() - t; for (const [o] of all.slice(i, i + n)) o.layers.mask = 0; ui.loading(at = from + (to - from) * Math.min(1, (i + n) / all.length), ''); await nextFrame(); }
-    for (const [o, m] of all) o.layers.mask = m; await engine.draw();
+    for (let i = 0, n = 4, took; i < all.length; i += n, n = took < 100 ? n * 2 : took > 300 ? Math.max(1, n >> 1) : n) {
+      const some = all.slice(i, i + n), t = performance.now(), had = jobs.length; for (const [o, m] of some) o.layers.mask = m; await engine.draw(jobs); for (const [o] of some) o.layers.mask = 0;
+      for (const j of jobs.slice(had)) open.push(j.then(() => { built++; })); while (jobs.length - built > most) await open.shift(); took = performance.now() - t; ui.loading(at = from + (to - from) * Math.min(1, (i + n) / all.length), ''); await nextFrame();
+    }
+    for (const [o, m] of all) o.layers.mask = m;
   };
-  world.setMission('day', 1); world.setTime(.45); await step(.76, () => game.warm(true)); game.update(1 / 60); let hide = showAll(engine.scene); await step(.78, () => draw(.78, .88)); hide();
-  engine.setSplit(true); game.update(1 / 60); hide = showAll(engine.scene); await step(.88, () => draw(.88, .97)); hide(); engine.setSplit(false); game.warm(false); await step(.97, () => { game.update(1 / 60); engine.render(1 / 60, 16); });
+  world.setMission('day', 1); world.setTime(.45); await step(.76, () => game.warm(true));
+  for (const two of [false, true]) { engine.setSplit(two); game.update(1 / 60); const hide = showAll(engine.scene); await step(two ? .81 : .78, () => order(two ? .81 : .78, two ? .84 : .81)); hide(); }
+  await step(.84, async () => { const all = Promise.all(open); let done = false; all.then(() => { done = true; }); while (!done) { ui.loading(at = .84 + .1 * built / (jobs.length || 1), ''); await Promise.race([all, new Promise(go => setTimeout(go, 200))]); } });
+  for (const two of [true, false]) { engine.setSplit(two); game.update(1 / 60); const hide = showAll(engine.scene); await step(two ? .94 : .96, () => engine.draw()); hide(); }
+  game.warm(false); await step(.98, () => { game.update(1 / 60); engine.render(1 / 60, 16); });
   for (let i = 0; i < 2; i++) await nextFrame(); ui.loading(1, ''); addEventListener('pointerdown', () => { audio.unlock(); hello(); }); addEventListener('keydown', () => audio.unlock());
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!Q.has('bot') && !full.busy) pause(); });
   show('title'); word?.remove(); window.READY = true; if (Q.has('manual')) return; let was = performance.now(); engine.renderer.setAnimationLoop(now => { const ms = now - was; was = now; frame(ms / 1000, ms); });
