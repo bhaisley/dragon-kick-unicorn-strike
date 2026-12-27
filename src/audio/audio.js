@@ -31,7 +31,7 @@ const smallDevice = () => (navigator.deviceMemory || 8) <= 4 || (navigator.maxTo
 // The single-file build embeds its assets in __ASSETS.
 const asset = p => globalThis.__ASSETS ? globalThis.__ASSETS[p] : new URL('../../' + p, import.meta.url).href;
 
-export function createAudio({ context = null, manifest = 'assets/audio/manifest.json?v=ff57d54e', workers } = {}) {
+export function createAudio({ context = null, manifest = 'assets/audio/manifest.json?v=c57be36f', workers } = {}) {
   let ctx = null, out = null, muted = false, unlocked = false, key = 0, wanted = null, current = null, previous = null, spoken = 0, keep = 0, bestVoice = null;
   const volume = { ...DEFAULTS }, voices = [], last = {}, info = {}, resumeAt = {}, fileTakes = {}, duckState = { depth: 0, until: 0 }, ladder = { n: 0, t: -9 };
 

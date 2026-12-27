@@ -102,14 +102,20 @@
   "roar": [
    "sfx/roar.mp3?v=4d017d81"
   ],
+  "explode": [
+   "sfx/explode.mp3?v=fd72807b"
+  ],
+  "lifeLost": [
+   "sfx/lifeLost.mp3?v=9f2139ad"
+  ],
   "explodeBig": [
-   "sfx/explodeBig.mp3?v=72f0c898"
+   "sfx/explodeBig.mp3?v=9792a631"
   ],
   "eject": [
    "sfx/eject.mp3?v=c110b76c"
   ],
   "fireball": [
-   "sfx/fireball.mp3?v=b82fcaa3"
+   "sfx/fireball.mp3?v=44531ef0"
   ]
  },
  "voice": {
@@ -122,7 +128,7 @@
   "pup_preston": "voice/pup_preston.mp3?v=d25b8904",
   "pup_yuki": "voice/pup_yuki.mp3?v=f930af0b",
   "special_preston": "voice/special_preston.mp3?v=5e64e182",
-  "special_yuki": "voice/special_yuki.mp3?v=479892de",
+  "special_yuki": "voice/special_yuki.mp3?v=ec9ae109",
   "start_preston": "voice/start_preston.mp3?v=1c5b3699",
   "start_yuki": "voice/start_yuki.mp3?v=b6b8acd1",
   "team": "voice/team.mp3?v=34afd5ce",

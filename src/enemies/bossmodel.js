@@ -33,7 +33,7 @@ const BOSSES = {
     fist: null, chute: ['#ffc21f', '#e2293c'],
   },
   yeti: {
-    size: 1.9, fill: 1.9, look: [['neck', .7]], core: 1.1, glow: '#4ae8ff', charge: '#c8f6ff', flame: [.5, 2.6, '#3ab4ff', '#c8f4ff'], jets: ['jet_l', 'jet_r'],
+    size: 1.9, fill: 2.4, look: [['neck', .7]], core: 1.1, glow: '#4ae8ff', charge: '#c8f6ff', flame: [.5, 2.6, '#3ab4ff', '#c8f4ff'], jets: ['jet_l', 'jet_r'],
     parts: [['chest', 'hit_core', 2.1, true], ['head', 'hit_head', 2.9], ['cannon', 'hit_fistR', 2.9], ['fist', 'hit_fistL', 2.9], ['missilesL', 'missilesL', 2.2], ['missilesR', 'missilesR', 2.2]],
     fist: { ice: 'hit_fistL', r: 1.5 }, chute: ['#d9d4c6', '#8a35d8'],
   },

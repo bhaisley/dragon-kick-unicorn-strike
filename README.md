@@ -37,7 +37,7 @@ The Octopus King has sent his robots into the canyons. Climb into the saddle, bl
 
 | Ice Adventure | Space Adventure |
 | --- | --- |
-| ![The Mega Yeti throwing fiery boulders in a frozen canyon](docs/media/mega-yeti-ice.webp) | ![The Octopus King's Mothership over a green slime river](docs/media/mothership-space.webp) |
+| ![The Mega Yeti with his ice fists in the snowy canyon at night](docs/media/mega-yeti-ice.webp) | ![The Octopus King's Mothership over a green slime river](docs/media/mothership-space.webp) |
 | Frozen cliffs, snowy trees and falling snow. The **Robo Penguin** slides at you on his belly, and the **Mega Yeti** has fists the size of a house. | Purple rock, giant mushrooms and a river of slime under a ringed planet. Get past the **Rocket Shark**, then face the Octopus King in his own **Mothership**. |
 
 | ![The Robo Penguin opening his missile racks](docs/media/robo-penguin-ice.webp) | ![The Rocket Shark swimming through the slime canyon](docs/media/rocket-shark-space.webp) |

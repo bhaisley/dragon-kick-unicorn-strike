@@ -194,8 +194,8 @@ export class Hero {
   }
   fall() {
     const g = this.game; this.hp = 0; this.lives--; if (this.sp) { g.beam.set(false, this.pos, UP, 0, 0); g.fireball.set(false, this.pos, 0, 0); this.sp = null; this.st.special = -1; } if (this.kick) { this.kick = null; this.takeRiderHome(); }
-    this.st.bubble = true; this.st.firing = false; this.shield.set(true, this.id === 'yuki' ? .9 : .55); g.audio.play('bubble');
-    g.talk.sound('whimper', this.id, .5); if (this.lives === 1) g.line('help', this.id, 'Help me!'); if (this.lives > 0) { this.bubbleT = 2.4; g.audio.duck(.5, 1); } else { this.lives = 0; this.out = true; this.outT = 0; this.trail.setActive(false); g.heroOut(this); }
+    this.st.bubble = true; this.st.firing = false; this.shield.set(true, this.id === 'yuki' ? .9 : .55); const over = this.lives <= 0 && !g.both.some(o => o !== this && o.human && !o.out); g.audio.play(over ? 'bubble' : 'lifeLost');
+    if (!over) g.talk.sound('whimper', this.id, 1.5); if (this.lives === 1) g.line('help', this.id, 'Help me!'); if (this.lives > 0) { this.bubbleT = 2.4; g.audio.duck(.6, 1.7); } else { this.lives = 0; this.out = true; this.outT = 0; this.trail.setActive(false); g.heroOut(this); }
   }
   // Out of lives in two-player mode: float along in a bubble and borrow a life from the partner if they can spare one.
   stayOut(dt) { this.outT += dt; const p = this.game.partner(this); if (this.outT > 3 && p.human && p.lives > 1 && !p.out) { p.lives--; this.revive(1); } }

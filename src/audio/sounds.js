@@ -252,6 +252,8 @@ const make = {
     [stack(...[67, 72, 76].map(m => [I.vibes(m, .4, .5), .2])), .9, .34],
     [air(.6, curve([[0, 700], [.5, 2600]], true), t => Math.sin(clamp(t / .6) * Math.PI), { seed: 231 + v }), .1]
   ),
+  // Wah, wah, wah, waaah: a life is lost
+  lifeLost: () => stack(...[[58, .3, 0], [57, .3, .32], [56, .3, .64], [55, .75, .96]].map(([m, d, at]) => [I.brass(m, d, .55), .5, at])),
   bubblePop: v => stack(
     [tone(.1, t => (420 + v * 50) * (1 + 3.2 * clamp(t / .035)), perc(.001, .022), { harm: .2 }), .9],
     [slap(3000, .008, 241 + v), .5],
@@ -314,11 +316,11 @@ const make = {
 const T = (v, g, verb, voices, gap, o = {}) => ({ v, g, verb, voices, gap, duck: 0, key: 0, jit: .35, pri: 1, ...o });
 const TABLE = {
   magic: T(4, -8.5, .16, 4, .045, { key: 1, jit: 0, pri: 0 }), tech: T(4, -11, .12, 4, .045, { jit: .5, pri: 0 }), missile: T(2, -9, .15, 3, .09),
-  hit: T(3, -8, .08, 4, .03, { jit: 1, pri: 0 }), bigHit: T(3, -5, .16, 3, .06, { jit: .8, duck: .12, pri: 2 }), explode: T(3, -4.5, .2, 4, .05, { jit: 1, duck: .18, pri: 2 }), explodeBig: T(2, -3.5, .3, 2, .15, { duck: .45, pri: 4 }),
+  hit: T(3, -8, .08, 4, .03, { jit: 1, pri: 0 }), bigHit: T(3, -5, .16, 3, .06, { jit: .8, duck: .12, pri: 2 }), explode: T(3, -6, .2, 4, .05, { jit: 2, duck: .18, pri: 2 }), explodeBig: T(2, -5, .3, 2, .15, { duck: .45, pri: 4 }),
   kick: T(3, -4, .1, 3, .06, { jit: .7, duck: .1, pri: 2 }), punch: T(3, -5, .08, 3, .05, { jit: .8, pri: 2 }), hiya: T(4, -3, .2, 2, .12, { jit: .5, pri: 3 }), swoosh: T(3, -9, .12, 3, .05, { jit: 1.2 }),
-  rainbow: T(1, -5, .25, 1, .5, { key: 1, jit: 0, duck: .4, pri: 5 }), fireCharge: T(1, -5, .15, 2, .3, { duck: .15, pri: 4 }), fireball: T(2, -2.5, .2, 2, .2, { duck: .35, pri: 5 }), roar: T(2, -3, .25, 2, .3, { duck: .25, pri: 4 }), neigh: T(2, -6, .25, 2, .3, { pri: 3 }), bark: T(3, -6, .15, 3, .1, { jit: .8, pri: 3 }), jet: T(2, -11, .1, 2, .15, { jit: .8 }),
+  rainbow: T(1, -5, .25, 1, .5, { key: 1, jit: 0, duck: .4, pri: 5 }), fireCharge: T(1, -5, .15, 2, .3, { duck: .15, pri: 4 }), fireball: T(2, -5, .2, 2, .2, { duck: .35, pri: 5 }), roar: T(2, -3, .25, 2, .3, { duck: .25, pri: 4 }), neigh: T(2, -6, .25, 2, .3, { pri: 3 }), bark: T(3, -6, .15, 3, .1, { jit: .8, pri: 3 }), jet: T(2, -11, .1, 2, .15, { jit: .8 }),
   star: T(2, -8, .22, 4, .04, { key: 1, jit: 0, pri: 2 }), gem: T(1, -7, .3, 2, .08, { key: 1, jit: 0, pri: 3 }), heart: T(1, -5, .25, 2, .1, { key: 1, jit: 0, pri: 3 }), ring: T(1, -5.5, .3, 2, .1, { key: 1, jit: 0, pri: 3 }), ready: T(1, -4, .28, 2, .2, { key: 1, jit: 0, duck: .2, pri: 4 }), levelUp: T(1, -4, .28, 1, .2, { key: 1, jit: 0, duck: .3, pri: 4 }),
-  hurt: T(2, -5, .1, 2, .1, { duck: .2, pri: 4 }), bubble: T(2, -7, .2, 2, .15, { key: 1, jit: 0, pri: 3 }), bubblePop: T(3, -4, .15, 3, .05, { jit: 1.2, pri: 2 }), warn: T(1, -9, .15, 1, .5, { jit: 0, pri: 4 }), bossRoar: T(1, -2, .3, 1, .5, { jit: .3, duck: .5, pri: 5 }), laser: T(2, -6, .15, 2, .15, { duck: .12, pri: 3 }), eject: T(2, -8, .2, 3, .1, { jit: 1.2, pri: 2 }),
+  hurt: T(2, -5, .1, 2, .1, { duck: .2, pri: 4 }), bubble: T(2, -7, .2, 2, .15, { key: 1, jit: 0, pri: 3 }), lifeLost: T(1, -7, .15, 1, .5, { jit: 0, duck: .6, pri: 5 }), bubblePop: T(3, -4, .15, 3, .05, { jit: 1.2, pri: 2 }), warn: T(1, -9, .15, 1, .5, { jit: 0, pri: 4 }), bossRoar: T(1, -2, .3, 1, .5, { jit: .3, duck: .5, pri: 5 }), laser: T(2, -6, .15, 2, .15, { duck: .12, pri: 3 }), eject: T(2, -8, .2, 3, .1, { jit: 1.2, pri: 2 }),
   select: T(3, -8, .1, 3, .03, { key: 1, jit: 0, pri: 3 }), confirm: T(1, -6.5, .2, 2, .05, { key: 1, jit: 0, pri: 4 }), back: T(1, -8, .15, 2, .05, { key: 1, jit: 0, pri: 4 }), pause: T(1, -9, .2, 1, .05, { key: 1, jit: 0, pri: 5 }), count: T(1, -9, .15, 1, .05, { key: 1, jit: 0, pri: 4 }), lock: T(1, -15, .1, 2, .08, { key: 1, jit: 0 }),
 };
 
