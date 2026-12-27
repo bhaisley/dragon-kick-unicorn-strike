@@ -2,8 +2,8 @@
 import * as THREE from '../../vendor/three.js';
 import { G } from '../lib/materials.js';
 import { waveTexture, noiseTexture } from './noise.js';
-import { ROWS, STEP, WATER, strata, canyonSun } from './terrain.js';
-import { U } from './look.js';
+import { ROWS, STEP, WATER, rockLayer, canyonSun } from './terrain.js';
+import { U, W } from './look.js';
 import { clamp } from '../lib/util.js';
 const { attribute, texture, vec2, vec3, vec4, float, mix, smoothstep, saturate, positionWorld, cameraPosition, cameraViewMatrix, normalize, reflect, max,
   abs, dot, pow, pmremTexture, sin, cos, Fn } = THREE.TSL;
@@ -65,11 +65,12 @@ export function waterMaterial(env) {
     run = mix(walls.x, walls.y, smoothstep(-.02, .02, side)).div(max(abs(side), .03)),
     top = mix(walls.z, walls.w, smoothstep(-.02, .02, side)), hit = R.y.mul(run).toVar();
   const lit = mix(float(.12), float(.42), smoothstep(-.1, .5, G.sunDir.x.mul(cos(hor.z)).sub(G.sunDir.z.mul(sin(hor.z))).mul(side.sign().negate())));
-  const cliff = texture(strata(), vec2(hit.div(top).mul(2.1), .5)).rgb.mul(U.light.mul(lit).add(U.mid.mul(.35))), far = float(1).sub(run.mul(-.004).exp());
+  const cliff = rockLayer(hit.div(top).mul(2.1)).mul(U.light.mul(lit).add(U.mid.mul(.35))), far = float(1).sub(run.mul(-.004).exp());
   const sky = pmremTexture(env, R, float(.05)).rgb, mirror = mix(sky, mix(cliff, U.hor.mul(.8), far), smoothstep(top.mul(1.08), top.mul(.86), hit));
   const edge = flow.z.add(sin(T.mul(.9).add(uv.y.mul(.11))).mul(.35)).toVar(),
     shore = smoothstep(3.4, .2, edge.add(b.z.sub(.5).mul(2.2))), shallow = smoothstep(17, 1, edge.add(a.z.mul(5))),
-    body = mix(vec3(.003, .085, .115), vec3(.07, .37, .31), saturate(shallow.mul(.85).add(a.z.sub(.4).mul(.35)))).mul(U.light.mul(.2).add(U.mid.mul(.75)));
+    body = mix(vec3(W.deep), vec3(W.shallow), saturate(shallow.mul(.85).add(a.z.sub(.4).mul(.35)))).mul(U.light.mul(.2).add(U.mid.mul(.75)))
+      .add(vec3(W.glow).mul(shallow.mul(.5).add(smoothstep(.35, .8, a.z.add(b.z.sub(.5).mul(.6)))).add(.12)));
   const lace = texture(w, uv.mul(.075).add(vec2(b.x.mul(.08), T.mul(-.05)))).a,
     foam = saturate(smoothstep(.3, .95, lace.mul(.95).add(shore.mul(.85)).sub(.72)).mul(shore).add(smoothstep(1.0, 1.12, b.z.add(a.z.mul(.5))).mul(.25)));
   const streak = texture(noiseTexture(), vec2(uv.x.mul(.09), uv.y.mul(.03).sub(T.mul(.55)))).r,

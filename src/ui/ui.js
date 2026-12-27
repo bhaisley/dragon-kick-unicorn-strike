@@ -55,7 +55,7 @@ const GRADIENTS = [
   grad('steel', ['#eef2ff', '#a9b2d4', '#69719c']), grad('dark', ['#6d5a9e', '#43306f', '#2a1b4e']), grad('green', ['#c9ff8a', '#5fd63a', '#1f9e3a']),
   grad('scale', ['#ff6a4a', '#e0261f', '#a3101f']), grad('pearl', ['#ffffff', '#f4eeff', '#cfc2ea']), grad('teal', ['#a8ffe0', '#1fc9a4', '#0a7d7c']),
   grad('rainbow', ['#ff5a7a', '#ff9d3a', '#ffe14a', '#5fe07a', '#3fc4ff', '#a06bff'], 1, 0), grad('sky', ['#2a8cff', '#7fd0ff', '#ffe9b8']), grad('night', ['#0d1147', '#3a2a8c', '#a04bb0']),
-  grad('rock', ['#ffb066', '#e0683a', '#a83a34']), grad('rocknight', ['#5a4aa8', '#372a78', '#1e1650']),
+  grad('rock', ['#ffb066', '#e0683a', '#a83a34']), grad('rocknight', ['#5a4aa8', '#372a78', '#1e1650']), grad('snowsky', ['#5a8cf0', '#b9b4ee', '#ffd0d4']), grad('rockice', ['#c4e4ff', '#6f9ce0', '#3d5cae']), grad('space', ['#0b0430', '#4a1a86', '#c03c9c']), grad('rockspace', ['#8a4ae0', '#4c1f9c', '#260c5c']), grad('planet', ['#ffcf7a', '#ff6f9c', '#7a3fd6']),
 ].join('');
 
 const starPath = (cx, cy, r, inner = .52, n = 5) => 'M' + Array.from({ length: n * 2 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / n, q = i % 2 ? r * inner : r; return `${(cx + Math.cos(a) * q).toFixed(1)} ${(cy + Math.sin(a) * q).toFixed(1)}`; }).join('L') + 'Z';
@@ -139,6 +139,25 @@ const ART = {
     <path d="M60 14L88 34L100 66L82 88L76 112H44L38 88L20 66L32 34Z" fill="url(#dk-g-teal)"/><path d="M60 14L72 40L60 78L48 40Z" fill="#d9fff2" opacity=".55" stroke="none"/>
     <path d="M28 52L54 64L48 78L30 70ZM92 52L66 64L72 78L90 70Z" fill="#ffe94a"/><path d="M42 63V72M78 63V72" stroke-width="4"/><path d="M40 90L46 104L53 92L60 106L67 92L74 104L80 90Z" fill="#fff" stroke-width="3.500"/><circle cx="53" cy="84" r="2.500" fill="${INK}" stroke="none"/><circle cx="67" cy="84" r="2.500" fill="${INK}" stroke="none"/>`,
 
+  penguin: `
+    ${mirror('<path d="M22 56C6 62 0 82 4 100C16 98 26 88 30 76Z" fill="#2c49b8"/><path d="M4 100C2 92 4 84 8 78L20 90C16 96 10 100 4 100Z" fill="#ff9a2e"/>')}
+    <path d="M60 4C32 4 20 28 20 58C20 92 34 116 60 116C86 116 100 92 100 58C100 28 88 4 60 4Z" fill="#2c49b8"/><path d="M60 50C44 30 28 40 30 66C32 94 44 108 60 108C76 108 88 94 90 66C92 40 76 30 60 50Z" fill="#eef6ff" stroke-width="4"/>
+    <circle cx="44" cy="46" r="14" fill="url(#dk-g-gold)"/><circle cx="76" cy="46" r="14" fill="url(#dk-g-gold)"/><g stroke="none"><circle cx="44" cy="46" r="9" fill="#bff6ff"/><circle cx="76" cy="46" r="9" fill="#bff6ff"/><circle cx="46" cy="47" r="5" fill="${INK}"/><circle cx="74" cy="47" r="5" fill="${INK}"/></g><path d="M30 28L54 36M90 28L66 36" stroke-width="7"/>
+    <path d="M42 62Q60 48 78 62Q60 82 42 62Z" fill="#ff9a2e"/><path d="M46 63H74" stroke-width="3.500"/><path d="M24 78Q60 98 96 78L97 88Q60 108 23 88Z" fill="#e8343b"/>`,
+  yeti: `
+    ${mirror('<path d="M34 26C16 28 4 16 8-2C20 0 22 12 40 12Z" fill="url(#dk-g-steel)"/><path d="M12 56L0 66L10 74L2 88L16 92L14 106L34 104Z" fill="#8fc4ff"/>')}
+    <path d="M60 6L48 14L38 8L34 22L20 26L24 40L12 52L22 62L14 78L28 84L28 100L44 102L60 114L76 102L92 100L92 84L106 78L98 62L108 52L96 40L100 26L86 22L82 8L72 14Z" fill="#dcefff"/>
+    <path d="M60 32C40 32 30 44 32 62C34 86 44 98 60 98C76 98 86 86 88 62C90 44 80 32 60 32Z" fill="#3f7fe0"/><path d="M36 48L56 56V66L40 66ZM84 48L64 56V66L80 66Z" fill="#8ff4ff" stroke-width="4"/><path d="M52 70H68L60 77Z" fill="${INK}" stroke="none"/><path d="M42 84Q60 76 78 84L74 94H46Z" fill="#1d3a8c" stroke-width="4"/><path d="M46 90L49 74L56 88ZM74 90L71 74L64 88Z" fill="#fff" stroke-width="3.500"/>`,
+  shark: `
+    <path d="M44 24C50 8 62-2 78-4C74 10 76 20 82 30Z" fill="#7a5cff"/><path d="M4 58C14 34 36 20 62 20C88 20 108 34 116 52C112 60 100 64 92 62L88 92C74 112 34 112 18 92C8 82 4 70 4 58Z" fill="#7a5cff"/>
+    <path d="M18 92C34 112 74 112 88 92L92 66C70 60 40 62 16 74C14 80 14 86 18 92Z" fill="#a8203c"/><path d="M16 74C40 62 70 60 92 66L88 78L80 66L74 80L66 65L58 80L50 65L42 82L34 68L28 84Z" fill="#fff" stroke-width="3.500"/><path d="M20 95L28 86L34 100L42 90L50 105L58 92L66 104L73 90L82 98C66 112 36 112 20 95Z" fill="#fff" stroke-width="3.500"/>
+    <path d="M36 40L64 50V58C52 60 38 54 36 40Z" fill="#ffe14a" stroke-width="4"/><circle cx="56" cy="53" r="4" fill="${INK}" stroke="none"/><path d="M32 34L66 46" stroke="#ff4fa8" stroke-width="7"/><path d="M12 50L20 54M10 60L18 62" stroke="#ff9a2e" stroke-width="4"/>`,
+  octopus: `
+    <path d="M22 74C6 76 2 92 12 100C18 104 24 98 20 92M98 74C114 76 118 92 108 100C102 104 96 98 100 92" fill="none" stroke-width="15"/><path d="M22 74C6 76 2 92 12 100C18 104 24 98 20 92M98 74C114 76 118 92 108 100C102 104 96 98 100 92" fill="none" stroke="#ff6fc0" stroke-width="6"/>
+    <path d="M42 84C40 100 36 110 28 114M78 84C80 100 84 110 92 114" fill="none" stroke-width="16"/><path d="M42 84C40 100 36 110 28 114M78 84C80 100 84 110 92 114" fill="none" stroke="#ff6fc0" stroke-width="7"/>
+    <path d="M60 18C34 18 18 36 18 60C18 80 34 92 60 92C86 92 102 80 102 60C102 36 86 18 60 18Z" fill="#8a3ae0"/><path d="M34 22L28-2L44 10L60-6L76 10L92-2L86 22Q60 12 34 22Z" fill="url(#dk-g-gold)"/>
+    <g stroke-width="4"><circle cx="41" cy="50" r="14" fill="#fff"/><circle cx="79" cy="50" r="14" fill="#fff"/></g><g stroke="none"><circle cx="44" cy="52" r="7.500" fill="#1f8fff"/><circle cx="76" cy="52" r="7.500" fill="#1f8fff"/><circle cx="45" cy="52" r="4" fill="${INK}"/><circle cx="75" cy="52" r="4" fill="${INK}"/></g><path d="M26 32L54 42M94 32L66 42" stroke-width="7"/><circle cx="60" cy="76" r="9" fill="url(#dk-g-ember)" stroke-width="4"/>`,
+
   // game actions
   'blast-yuki': `<path d="M10 104L46 68M30 112L54 84M6 80L36 60" stroke="#ff9ddd" stroke-width="9"/><path d="M10 104L46 68M30 112L54 84M6 80L36 60" stroke="#fff" stroke-width="3" /><path d="${starPath(72, 48, 42)}" fill="url(#dk-g-pink)"/><path d="${starPath(72, 48, 20)}" fill="#fff" stroke="none"/>${twinkle(24, 30, 12)}${twinkle(98, 98, 10)}`,
   'blast-preston': `<path d="M6 92L44 66M20 112L56 84M4 66L30 54" stroke="#8fe9ff" stroke-width="9"/><path d="M34 86C36 58 66 24 110 10C98 56 66 86 34 86Z" fill="url(#dk-g-cyan)"/><path d="M52 70C58 52 76 34 98 22C88 46 70 64 52 70Z" fill="#fff" stroke="none"/>${twinkle(26, 30, 12)}${twinkle(92, 92, 11)}`,
@@ -216,6 +235,14 @@ const SCENES = {
   night: `<rect width="300" height="480" fill="url(#dk-g-night)"/><path d="M0 120C60 60 120 150 180 92C220 56 260 80 300 50V120C250 124 220 122 180 152C120 196 60 130 0 180Z" fill="#4affc4" opacity=".35"/><path d="M0 142C60 90 130 166 190 114C230 84 262 100 300 80V120C250 124 220 122 180 152C120 196 60 130 0 180Z" fill="#b07bff" opacity=".5"/>
     <g fill="#fff6c0"><circle cx="150" cy="116" r="84" opacity=".16"/><circle cx="150" cy="116" r="48"/></g><circle cx="136" cy="106" r="9" fill="#e8cf96"/><circle cx="166" cy="128" r="7" fill="#e8cf96"/><circle cx="160" cy="98" r="4" fill="#e8cf96"/><g stroke="none">${[[40, 40, 10], [96, 26, 6], [214, 36, 8], [268, 100, 11], [30, 112, 7], [246, 178, 7], [80, 190, 6], [196, 206, 5]].map(t => twinkle(...t)).join('')}</g>
     ${CLIFFS('#6a4fb4', '#4a3a9e', 'url(#dk-g-rocknight)', '#8f7bff', '#3a8f8a')}${RIVER('#4a52d8', '#aef0ff', .9)}${gem(24, 176, .8, '#3fe0ff', '#c4f8ff')}${gem(46, 178, .5, '#ff7ad8', '#ffd0f2')}${gem(270, 150, .9, '#ff7ad8', '#ffd0f2')}${gem(248, 154, .5, '#8affc8', '#dfffee')}${gem(64, 420, .8, '#3fe0ff', '#c4f8ff')}${gem(236, 420, .7, '#8affc8', '#dfffee')}`,
+  ice: `<rect width="300" height="480" fill="url(#dk-g-snowsky)"/><path d="M0 150C70 90 120 170 190 110C230 78 262 96 300 72V126C250 140 220 136 182 164C120 208 60 150 0 200Z" fill="#7affd8" opacity=".4"/><g fill="#fff"><circle cx="86" cy="96" r="60" opacity=".22"/><circle cx="86" cy="96" r="36" opacity=".8"/></g>
+    <path d="M96 262L150 150L204 262Z" fill="#8fb4ec"/><path d="M150 150L128 196L142 206L152 192L166 208L172 196Z" fill="#fff"/>${CLIFFS('#a9c9f6', '#7fa6e6', 'url(#dk-g-rockice)', '#ffffff', '#ffffff')}${RIVER('#5fc4ee', '#ffffff', .9)}
+    <path d="M8 178H24V236L16 262L8 236ZM30 182H46V214L38 236L30 214ZM50 186H62V206L56 220L50 206ZM246 158H262V222L254 250L246 222ZM268 154H284V200L276 222L268 200Z" fill="#dff6ff"/>${[[22, 172, .95], [270, 146, 1.05]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-3 2V-10H3V2Z" fill="#5a4a6a"/><path d="M0-62L20-8H-20Z" fill="#2f8f92"/><path d="M0-62L11-34L4-38L-2-30L-11-34Z" fill="#fff"/></g>`).join('')}${gem(58, 424, .7, '#5fe0ff', '#dcfaff')}${gem(242, 420, .8, '#a890ff', '#e4dcff')}
+    <g fill="#fff">${[[40, 60, 4], [120, 40, 3], [200, 70, 5], [260, 30, 4], [240, 130, 3], [30, 140, 3], [170, 24, 4], [104, 240, 4], [196, 300, 4], [140, 330, 3], [84, 380, 5], [226, 370, 4], [280, 260, 4], [14, 300, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`,
+  space: `<rect width="300" height="480" fill="url(#dk-g-space)"/><g stroke="none">${[[40, 40, 9], [96, 26, 6], [262, 60, 8], [30, 132, 7], [264, 172, 7], [80, 200, 6], [212, 214, 5]].map(t => twinkle(...t)).join('')}</g>
+    <g transform="translate(158 126) rotate(-16)"><path d="M-108 0A108 27 0 0 1 108 0L90 0A90 17 0 0 0 -90 0Z" fill="#ffd98a"/><circle r="62" fill="url(#dk-g-planet)"/><path d="M-60-14Q0 6 60-16M-61 8Q0 30 61 6M-46 40Q0 56 46 40" stroke="#fff" stroke-width="6" fill="none" opacity=".3"/><path d="M-108 0A108 27 0 0 0 108 0L90 0A90 17 0 0 1 -90 0Z" fill="#fff0c4"/></g>
+    ${CLIFFS('#8a3aa8', '#6a2ab4', 'url(#dk-g-rockspace)', '#e06bff', '#ff5fc0')}${RIVER('#3fe07a', '#eaffd0', .9)}<path d="M20 172V96L30 74L40 96V172ZM262 146V84L270 66L278 84V146Z" fill="#241046"/><path d="M26 104H34V112H26ZM26 124H34V132H26ZM266 94H274V102H266ZM266 112H274V120H266Z" fill="#ff5a4a"/><circle cx="30" cy="70" r="5" fill="#ff5a4a"/><circle cx="270" cy="62" r="5" fill="#ff5a4a"/>
+    ${gem(56, 178, .6, '#3fe0ff', '#c4f8ff')}${gem(64, 420, .9, '#ff5fd0', '#ffd0f2')}${gem(40, 430, .6, '#3fe0ff', '#c4f8ff')}${gem(240, 420, .9, '#3fe0ff', '#c4f8ff')}${gem(262, 426, .6, '#ff5fd0', '#ffd0f2')}`,
 };
 // The canyon behind the loading screen.
 const canyon = () => svg(`<svg class="canyon" viewBox="0 0 1600 620" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>${grad('haze', ['#ffb98f', '#ffd9b4', '#fff0d8'])}${grad('mesa', ['#f79a6a', '#ffbf94', '#ffe2c4'])}</defs>
@@ -271,7 +298,9 @@ const ARROW = { up: 0, right: 90, down: 180, left: 270 };
 const pupOf = hero => CONFIG.pups[PUP[hero]];
 const pupIcon = hero => PUP[hero] === 'blue' ? 'shuki' : 'taco';
 const mountIcon = hero => hero === 'yuki' ? 'unicorn' : 'dragon';
-const bossIcon = name => /serpent|snake/i.test(name) ? 'serpent' : 'mech';
+const BOSS_ART = [[/serpent/i, 'serpent'], [/penguin/i, 'penguin'], [/yeti/i, 'yeti'], [/shark/i, 'shark'], [/mothership/i, 'octopus']];
+const GUARDS = { day: ['mech'], night: ['serpent', 'mech'], ice: ['penguin', 'yeti'], space: ['shark', 'octopus'] };      // who waits on each flight
+const bossIcon = name => BOSS_ART.find(([words]) => words.test(name))?.[1] ?? 'mech';
 const actionIcon = (hero, action) => ({ karate: 'karate', pup: pupIcon(hero) })[action] ?? `${action}-${hero}`;
 const actionName = (hero, action) => ({
   blast: hero === 'yuki' ? 'Magic' : 'Tech', karate: 'Karate', special: CONFIG.heroes[hero].special, pup: pupOf(hero).name,
@@ -506,12 +535,12 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
 
     mission() {
       const start = mission => { setPick({ mission }); handOver('onStart', { mode: pick.mode, hero: pick.hero, mission, level: pick.level }); };
-      const card = (mission, name, side) => {
+      const card = (mission, side) => {
         const b = button('card mission-card ' + side, () => start(mission),
-          h('span.face', h('.scene', svg(`<svg><use href="#dk-scene-${mission}"/></svg>`)), h('span.won', icon('knot')), h('.name', lettering(name)), h('.name.sub', lettering('Adventure'))));
+          h('span.face', h('.scene', svg(`<svg><use href="#dk-scene-${mission}"/></svg>`)), h('span.won', icon('knot')), h('span.guards', GUARDS[mission].map(b => icon(b))), h('.name', lettering(CONFIG.missions[mission])), h('.name.sub', lettering('Adventure'))));
         b.onfocused = () => { setPick({ mission }); preview(pick.mode, pick.hero, { mission }); }; return b;
       };
-      const cards = { day: card('day', 'Day', 'at-left'), night: card('night', 'Night', 'at-right') };
+      const cards = { day: card('day', 'at-left'), night: card('night', 'at-left inner'), ice: card('ice', 'at-right inner'), space: card('space', 'at-right') };
       const level = (id, name, stars) => {
         const b = button('level ' + id, () => { setPick({ level: id }); mark(); },
           h('span.face', h('span.pips', [1, 2, 3].map(n => icon(n <= stars ? 'star' : 'star-off'))), h('span.label', name)));
@@ -522,7 +551,7 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
       // The best belt won on each flight hangs on its card
       const won = () => { const belts = store.get('belts', {}); for (const m in cards) { const el = cards[m].querySelector('.won'); el.hidden = !belts[m]; el.style.setProperty('--belt', BELTS[belts[m] - 1]?.[1] ?? ''); } };
       return {
-        el: h('.page.duo', backButton(), heading('Pick a flight!'), cards.day, cards.night, h('.foot.levels', { 'data-group': '' }, levels)),
+        el: h('.page.duo.four', backButton(), heading('Pick a flight!'), ...Object.values(cards), h('.foot.levels', { 'data-group': '' }, levels)),
         first: () => cards[pick.mission], enter() { mark(); won(); },
       };
     },
@@ -643,7 +672,7 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
         for (const id of ['stars', 'robots', 'score']) values[id].textContent = fmt(d[id]);
         values.time.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
         next.hidden = !d.next;
-        setLettering(next.querySelector('.label'), { day: 'Day flight', night: 'Night flight' }[d.next] ?? (typeof d.next === 'string' ? d.next : 'Next flight'));
+        setLettering(next.querySelector('.label'), CONFIG.missions[d.next] ? CONFIG.missions[d.next] + ' flight' : 'Next flight');
         if (page === pages.results) setFocus(this.first(), true);
       } };
     },
@@ -736,13 +765,14 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
     const setScore = watch(n => setLettering(score, fmt(n)));
     const setStars = watch((n, was) => { setLettering(stars, fmt(n)); if (was != null) starBox.firstChild.animate([{ scale: '1.5', rotate: '-40deg' }, { scale: '1', rotate: '0deg' }], bounce); });
     const setCombo = watch(n => { combo.classList.toggle('show', n > 1); if (n > 1) { setLettering(comboText, 'x' + n); combo.animate([{ scale: '1.6' }, { scale: '1' }], bounce); } });
+    const setGoal = watch(mission => { if (GUARDS[mission]) route.querySelector('.goal use').setAttribute('href', '#dk-' + GUARDS[mission].at(-1)); });
     const setProgress = watch(n => route.style.setProperty('--p', n / 1000));
     const setBoss = watch(name => { el.classList.toggle('fighting', !!name); if (name) { setLettering(bossName, name); bossFace.replaceChildren(icon(bossIcon(name))); } });
     const setBossHp = watch((n, was) => { boss.style.setProperty('--hp', n / 200); if (was > n) bossFace.animate([{ translate: '-6px 3px' }, { translate: '6px -3px' }, { translate: '0' }], 200); });
     let shown = 0;                                     // the score rolls up to its new value
     return { el, update(d) {
       const goal = +d.score || 0; shown = goal < shown || goal - shown < 2 ? goal : shown + (goal - shown) * .18;
-      setScore(Math.round(shown)); setStars(d.stars | 0); setCombo(d.combo | 0); setProgress(Math.round(clamp01(d.progress) * 1000));
+      setScore(Math.round(shown)); setStars(d.stars | 0); setCombo(d.combo | 0); setGoal(d.mission); setProgress(Math.round(clamp01(d.progress) * 1000));
       setBoss(d.boss?.name ?? ''); if (d.boss) setBossHp(Math.round(clamp01(d.boss.hp) * 200));
     } };
   }
@@ -761,7 +791,7 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
   }
 
   // The picture that goes with a message, for players who cannot read yet.
-  const PICTURES = [[/defeated|win/i, 'trophy'], [/life/i, 'heart'], [/fight|smash|kick/i, 'karate'], [/mech/i, 'mech'], [/serpent/i, 'serpent'], [/checkpoint/i, 'check'], [/combo|star/i, 'star'], [/night/i, 'moon'], [/day/i, 'sun']];
+  const PICTURES = [[/defeated|win/i, 'trophy'], [/life/i, 'heart'], [/fight|smash|kick/i, 'karate'], [/mech/i, 'mech'], ...BOSS_ART, [/checkpoint/i, 'check'], [/combo|star/i, 'star'], [/night/i, 'moon'], [/\bice\b/i, 'yeti'], [/space/i, 'octopus'], [/day/i, 'sun']];
   function shoutIcon(text, kind) {
     if (kind === 'boss') return icon(bossIcon(text));
     const pup = HEROES.find(hero => text.includes(pupOf(hero).name)), picture = PICTURES.find(([words]) => words.test(text))?.[1];
@@ -855,6 +885,6 @@ function loadStyles(ui) {
   ui.style.visibility = 'hidden';                      // no flash of unstyled text
   return new Promise(done => {
     const show = () => { ui.style.visibility = ''; done(); };
-    document.head.append(h('link', { rel: 'stylesheet', href: packed ?? new URL('./ui.css?v=cd6ec07e', import.meta.url).href, onload: show, onerror: show })); setTimeout(show, 10000);
+    document.head.append(h('link', { rel: 'stylesheet', href: packed ?? new URL('./ui.css?v=4e36fcd9', import.meta.url).href, onload: show, onerror: show })); setTimeout(show, 10000);
   });
 }

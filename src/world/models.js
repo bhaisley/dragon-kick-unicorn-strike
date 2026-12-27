@@ -3,7 +3,7 @@ import * as THREE from '../../vendor/three.js';
 import { pbr, G } from '../lib/materials.js';
 import { Sculpt } from '../lib/sculpt.js';
 import { fbm, noise3, rng, smooth, lerp, clamp, TAU } from '../lib/util.js';
-import { U } from './look.js';
+import { U, landRock, snowy } from './look.js';
 const { vertexColor, vec4, float, mix, smoothstep, saturate, positionGeometry, positionWorld, dot, pow, normalView, positionViewDirection, sin } = THREE.TSL;
 
 const BANDS = ['#8c3823', '#b4522d', '#c4632f', '#a5472a', '#cd7640', '#ba5830', '#dc9a5c', '#ab4a2a', '#c86c38', '#e6b27a', '#b5532d', '#c2602f'].map(c => new THREE.Color(c));
@@ -236,10 +236,10 @@ function tower() {
 export function createModels() {
   const vc = vertexColor().rgb, night = G.night, pulse = sin(G.time.mul(1.6).add(positionWorld.x.mul(.2))).mul(.2).add(.8),
     edge = pow(saturate(float(1).sub(dot(normalView, positionViewDirection))), 2);
-  const rockM = pbr('rock', { vertexColors: true, world: true, rim: .06 }); rockM.emissiveNode = rockM.emissiveNode.add(vc.mul(U.bounce).mul(U.light.r.add(U.light.g).mul(.06)));
+  const stone = landRock(vc).toVar(), rockM = pbr('rock', { colorNode: stone, world: true, rim: .06 }); rockM.emissiveNode = rockM.emissiveNode.add(stone.mul(U.bounce).mul(U.light.r.add(U.light.g).mul(.06)));
   const crystalM = pbr('crystal', { vertexColors: true, rim: .5, emissive: vc.mul(edge.mul(1.5).add(smoothstep(0, 9, positionGeometry.y).mul(.55)).add(.06)).mul(night.mul(2.8).add(.6)).mul(pulse) });
   const plantM = pbr('plastic', { vertexColors: true, rim: .3, emissive: vc.mul(vc).mul(edge.mul(.8).add(.6)).mul(night.mul(2.4).add(.12)).mul(pulse) });
-  const paintM = pbr('paint', { vertexColors: true, rim: .12, scale: .3 }), alienM = pbr('panel', { vertexColors: true, rim: .3, scale: .4 });
+  const paintM = pbr('paint', { colorNode: snowy(vc), rim: .12, scale: .3 }), alienM = pbr('panel', { vertexColors: true, rim: .3, scale: .4 });
   const lampM = new THREE.MeshBasicNodeMaterial(); lampM.colorNode = vec4(vc.mul(mix(float(1), float(4.6), night)).mul(pulse), 1);
   const alarmM = new THREE.MeshBasicNodeMaterial(); alarmM.colorNode = vec4(vc.mul(sin(G.time.mul(2.4).add(positionWorld.y.mul(.12))).mul(1.6).add(3.2)), 1);
   const [castleG, castleL] = castle(), [toriiG, toriiL] = torii(), [towerG, towerL] = tower(),

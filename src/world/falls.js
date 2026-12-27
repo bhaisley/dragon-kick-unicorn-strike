@@ -2,7 +2,7 @@
 import * as THREE from '../../vendor/three.js';
 import { G } from '../lib/materials.js';
 import { rng } from '../lib/util.js';
-import { U } from './look.js';
+import { U, W } from './look.js';
 import { noiseTexture } from './noise.js';
 import { ROWS, STEP, WATER } from './terrain.js';
 import { SEA } from './clouds.js';
@@ -94,12 +94,12 @@ export class Falls {
 }
 export function fallMaterial() {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-    run = attribute('run', 'vec4'), n = noiseTexture(), T = G.time, x = run.x.mul(run.z);
+    run = attribute('run', 'vec4'), n = noiseTexture(), T = G.time.mul(W.flow), x = run.x.mul(run.z);
   const fast = run.y.mul(.022).sub(T.mul(.62)), a = texture(n, vec2(x.mul(.11), fast)).toVar(),
     b = texture(n, vec2(x.mul(.31).add(.4), run.y.mul(.05).sub(T.mul(1.05)))).toVar(),
     streak = a.r.mul(.6).add(b.b.mul(.55)).toVar();
   const edge = smoothstep(1, .62, run.x.abs().add(a.g.sub(.5).mul(.55))), foot = smoothstep(9, 0, run.w),
     V = normalize(positionWorld.sub(cameraPosition)), through = pow(saturate(dot(V, G.sunDir)), 4).mul(.35);
-  m.colorNode = U.light.mul(streak.mul(.24).add(.06).add(through)).add(mix(vec3(.12, .42, .5), vec3(1), smoothstep(.34, .72, streak.add(foot.mul(.3)))).mul(U.mid.mul(.55).add(U.hor.mul(.4))));
+  m.colorNode = U.light.mul(streak.mul(.24).add(.06).add(through)).add(mix(vec3(W.fallA), vec3(W.fallB), smoothstep(.34, .72, streak.add(foot.mul(.3)))).mul(U.mid.mul(.55).add(U.hor.mul(.4)))).add(vec3(W.glow).mul(streak));
   m.opacityNode = edge.mul(smoothstep(.26, .6, streak.add(foot.mul(.35)))).mul(.75).add(edge.mul(.2)); return m;
 }

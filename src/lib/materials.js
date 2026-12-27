@@ -52,6 +52,12 @@ export function detailMap(name) {
   loading.push(new Promise(res => { const im = new Image(); im.onload = () => { t.dispose(); t.image = im; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; res(); }; im.onerror = () => { console.warn('missing texture ' + name); res(); }; im.src = assetURL(`assets/tex/${name}.png`); }));
   return t;
 }
+// A painted picture with a transparent background, assets/img/<name>.webp
+export function picture(name) {
+  if (maps[name]) return maps[name]; const t = maps[name] = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.image = document.createElement('canvas'); t.image.width = t.image.height = 4; t.needsUpdate = true;
+  loading.push(new Promise(res => { const im = new Image(); im.onload = () => { t.dispose(); t.image = im; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; res(); }; im.onerror = res; im.src = assetURL(`assets/img/${name}.webp`); }));
+  return t;
+}
 let _flat; const flat = () => { if (!_flat) { _flat = document.createElement('canvas'); _flat.width = _flat.height = 4; const c = _flat.getContext('2d'); c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, 4, 4); } return _flat; };
 export const texturesReady = () => Promise.all(loading);
 for (const n of TEXTURE_NAMES) detailMap(n);

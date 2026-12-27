@@ -10,5 +10,6 @@ export const CONFIG = {
     blue: { name: 'Shuki', collar: '#1f6bff', blaze: 'wide', helps: 'yuki' },
     red:  { name: 'Taco',  collar: '#e8262b', blaze: 'thin', helps: 'preston' },
   },
-  bosses: { mech: 'Mega Mech', serpent: 'Robo Serpent' },
+  bosses: { mech: 'Mega Mech', serpent: 'Robo Serpent', penguin: 'Robo Penguin', yeti: 'Mega Yeti', shark: 'Rocket Shark', mothership: 'Mothership' },
+  missions: { day: 'Day', night: 'Night', ice: 'Ice', space: 'Space' },
 };

@@ -2,9 +2,9 @@
 import * as THREE from '../../vendor/three.js';
 import { G } from '../lib/materials.js';
 import { rng, TAU } from '../lib/util.js';
-import { U } from './look.js';
+import { U, landLeaf, snowy } from './look.js';
 import { noiseTexture } from './noise.js';
-const { texture, uv, vec3, vec4, mix, saturate, dot, pow, normalize, positionWorld, normalView, cameraPosition, vertexColor, faceDirection } = THREE.TSL;
+const { texture, uv, vec3, vec4, mix, saturate, dot, pow, normalize, positionWorld, normalView, normalWorldGeometry, cameraPosition, vertexColor, faceDirection } = THREE.TSL;
 
 // Atlas, 4 x 2 cells: leaves, blossom, needles, grass / flowers, fern, vine, solid.
 const CELL = 256, at = i => [(i % 4) * CELL, Math.floor(i / 4) * CELL];
@@ -239,7 +239,8 @@ export const plantGeometries = () => ({
 export function plantMaterial() {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: .82, metalness: 0 }),
     t = texture(atlas(), uv()), vc = vertexColor().rgb, n = texture(noiseTexture(), positionWorld.xz.mul(.013));
-  const tint = mix(vec3(.82, .92, .8), vec3(1.18, 1.08, .92), saturate(n.r.mul(1.6).sub(.3))), base = t.rgb.mul(vc).mul(tint).toVar();
+  const tint = mix(vec3(.82, .92, .8), vec3(1.18, 1.08, .92), saturate(n.r.mul(1.6).sub(.3))), up = normalWorldGeometry.y,
+    base = snowy(landLeaf(t.rgb.mul(vc).mul(tint), n.r.mul(2.4).sub(.7)), up.add(t.g.sub(.5).mul(.5))).toVar();
   m.colorNode = vec4(base, 1); m.opacityNode = t.a; m.alphaTest = .42; m.alphaTestShadow = .5;
   // Leaves let light through when the sun is behind them, and keep a soft round shading on both sides.
   const V2 = normalize(cameraPosition.sub(positionWorld)), through = pow(saturate(dot(V2.negate(), G.sunDir)), 3).mul(.55).add(.06);

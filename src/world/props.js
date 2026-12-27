@@ -2,7 +2,7 @@
 import * as THREE from '../../vendor/three.js';
 import { G } from '../lib/materials.js';
 import { lerp, rng, TAU } from '../lib/util.js';
-import { U } from './look.js';
+import { U, W, land } from './look.js';
 import { createModels } from './models.js';
 import { plantGeometries, plantMaterial } from './plants.js';
 import { waveTexture } from './noise.js';
@@ -65,8 +65,9 @@ export class PropChunk {
     }
   }
   put(kind, x, y, z, { yaw = 0, size = 1, tall = 1, tilt = 0 } = {}) {
-    const P = this.pools[kind], i = P[0].count;
-    if (i >= LIMITS[kind]) return;
+    if (kind in this.swap) kind = this.swap[kind];
+    const P = kind && this.pools[kind], i = P ? P[0].count : 0;
+    if (!P || i >= LIMITS[kind]) return;
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(tilt, yaw, tilt * .6, 'YXZ')), _s.set(size, size * tall, size));
     for (const m of P) {
       _m.toArray(m.instanceMatrix.array, i * 16);
@@ -75,6 +76,7 @@ export class PropChunk {
   }
   foam(o, x, z, size) { this.put('foam', x, o.y + WATER + .12, z, { size }); }
   *build(k, terrain, zones) {
+    this.swap = zones.swap;
     for (const n in this.pools) for (const m of this.pools[n]) m.count = 0;
     const r = rng(k * 131 + zones.seed * 7 + 3), rows = terrain.rows, any = () => rows[1 + r.int(ROWS)], yaw = () => r() * TAU, green = ['tree', 'tree2', 'pine', 'cypress'];
     // On the open ground beside the river
@@ -168,7 +170,7 @@ export class PropChunk {
       this.isle(p.x, p.y + r.range(-15, 26 + far * 26), p.z, size, r, o.p.sakura);
     }
     if (mid.p.castle > .8 && mid.p.cloud > .9 && zones.kind(mid.s) === 'clouds') { const s = k % 2 ? 1 : -1, p = spot(mid, s * 118); this.isle(p.x, p.y - 4, p.z, 1.9, r, 1, true); }
-    if (k === 2) { const o = rows[ROWS >> 1], p = spot(o, 34); this.isle(p.x, p.y + 88, p.z, 1.5, r, 1, true); }
+    if (k === 2 && land !== 'space') { const o = rows[ROWS >> 1], p = spot(o, 34); this.isle(p.x, p.y + 88, p.z, 1.5, r, 1, true); }
     for (const n in this.pools) for (const m of this.pools[n]) {
       if (!m.count) continue;
       m.instanceMatrix.needsUpdate = true;
@@ -296,25 +298,26 @@ export class Life {
 
 // Petals (day) and glowing motes (night) in the air around the players. They stand still in the world and wrap around the view.
 export function createAir() {
-  const N = 170, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(2, 2), r = rng(5),
+  const N = 420, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(2, 2), r = rng(5),
     s = new Float32Array(N * 4).map(() => r()), T = G.time, S = vec3(76, 36, 110), rig = THREE.TSL.uniform(new THREE.Vector3()),
     amount = THREE.TSL.uniform(0);
   g.index = q.index;
   g.setAttribute('position', q.attributes.position);
   g.setAttribute('uv', q.attributes.uv);
   g.setAttribute('spot', new THREE.InstancedBufferAttribute(s, 4));
-  g.instanceCount = N;
+  g.instanceCount = 170;
   const spot = attribute('spot', 'vec4'),
-    wind = vec3(sin(T.mul(.5).add(spot.w.mul(60))).mul(1.4).add(T.mul(1.1)), T.mul(-.7).add(sin(T.mul(.9).add(spot.w.mul(90))).mul(.6)), cos(T.mul(.4).add(spot.w.mul(70)))),
+    wind = vec3(sin(T.mul(.5).add(spot.w.mul(60))).mul(1.4).add(T.mul(1.1)), T.mul(mix(float(-.7), float(-2.6), W.air)).add(sin(T.mul(.9).add(spot.w.mul(90))).mul(.6)), cos(T.mul(.4).add(spot.w.mul(70)))),
     base = rig.sub(vec3(0, 0, 38)), at = fract(spot.xyz.add(wind.sub(base).div(S))).sub(.5).mul(S).add(base);
   const a = T.mul(spot.w.mul(2).add(1.5)).add(spot.w.mul(80)), b = T.mul(spot.x.mul(1.6).add(1)), p = positionGeometry,
     turn = vec3(p.x.mul(cos(a)), p.y.mul(cos(b)).add(p.x.mul(sin(a)).mul(.4)), p.y.mul(sin(b)).add(p.x.mul(sin(a)))),
-    view = cameraViewMatrix.mul(vec4(at, 1)).xyz, size = mix(vec3(.17, .12, .15), vec3(.09), G.night).mul(spot.w.mul(.7).add(.7));
+    view = cameraViewMatrix.mul(vec4(at, 1)).xyz, round = max(G.night, W.air), size = mix(mix(vec3(.17, .12, .15), vec3(.09), G.night), vec3(.085), W.air).mul(spot.w.mul(.7).add(.7));
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }),
     away = varying(length(at.sub(cameraPosition))), shape = uv().sub(.5).length().mul(2),
     glow = varying(sin(T.mul(2).add(spot.w.mul(200))).mul(.5).add(.5));
-  m.vertexNode = cameraProjectionMatrix.mul(mix(cameraViewMatrix.mul(vec4(at.add(turn.mul(size)), 1)), vec4(view.add(p.mul(size)), 1), G.night));
+  m.vertexNode = cameraProjectionMatrix.mul(mix(cameraViewMatrix.mul(vec4(at.add(turn.mul(size)), 1)), vec4(view.add(p.mul(size)), 1), round));
   m.colorNode = mix(mix(vec3(1, .5, .7), vec3(1, .78, .86), uv().y).mul(U.light.mul(.17).add(U.mid.mul(.4))), vec3(.5, .95, 1).mul(2.6), G.night);
-  m.opacityNode = mix(smoothstep(1, .86, shape), pow(saturate(float(1).sub(shape)), 2).mul(glow), G.night).mul(smoothstep(4, 11, away)).mul(smoothstep(80, 55, away)).mul(amount);
-  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = -500; mesh.name = 'air'; return { mesh, rig: rig.value, amount };
+  m.colorNode = mix(m.colorNode, U.light.mul(.2).add(U.mid.mul(.75)).add(.12), W.air);      // snowflakes
+  m.opacityNode = mix(mix(smoothstep(1, .86, shape), pow(saturate(float(1).sub(shape)), 2).mul(glow), G.night), smoothstep(1, .35, shape).mul(.9), W.air).mul(smoothstep(4, 11, away)).mul(smoothstep(80, 55, away)).mul(amount);
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = -500; mesh.name = 'air'; return { mesh, rig: rig.value, amount, many(on) { g.instanceCount = on ? N : 170; } };
 }

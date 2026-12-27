@@ -148,6 +148,14 @@
 .level .face { flex-direction: column; gap: calc(4 * var(--u)); width: calc(156 * var(--u)); padding: calc(10 * var(--u)) 0 calc(14 * var(--u)); border-radius: calc(24 * var(--u)); background: rgba(40, 26, 92, .82); color: #fff; }
 .mission-card .won { position: absolute; top: calc(12 * var(--u)); right: calc(12 * var(--u)); font-size: calc(120 * var(--u)); line-height: 1; }
 .mission-card .won[hidden] { display: none; }
+.guards { position: relative; display: flex; justify-content: center; margin-bottom: calc(-6 * var(--u)); font-size: calc(84 * var(--u)); line-height: 1; filter: drop-shadow(0 calc(4 * var(--u)) 0 rgba(20, 10, 50, .35)); }
+.guards .i + .i { margin-left: calc(-8 * var(--u)); }
+/* four flights: two cards on each side */
+.four > .card { top: calc(112 * var(--u)); bottom: calc(142 * var(--u)); width: calc(222 * var(--u)); max-height: calc(440 * var(--u)); }
+.four > .at-left { left: calc(36 * var(--u)); } .four > .at-right { right: calc(36 * var(--u)); }
+.four > .at-left.inner { left: calc(274 * var(--u)); } .four > .at-right.inner { right: calc(274 * var(--u)); }
+.four .mission-card .name { font-size: calc(50 * var(--u)); } .four .mission-card .name.sub { font-size: calc(26 * var(--u)); margin-bottom: calc(22 * var(--u)); }
+.four .mission-card .won { font-size: calc(92 * var(--u)); }
 .level .pips { display: flex; font-size: calc(32 * var(--u)); }
 .level .label { font-size: calc(24 * var(--u)); }
 .level.on .face { background: linear-gradient(var(--a), var(--b)); color: var(--ink); box-shadow: inset 0 calc(4 * var(--u)) 0 rgba(255, 255, 255, .6), inset 0 calc(-7 * var(--u)) 0 var(--c), 0 calc(5 * var(--u)) 0 var(--ink); }

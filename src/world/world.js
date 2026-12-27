@@ -6,7 +6,7 @@ import { G, assetURL } from '../lib/materials.js';
 import { clamp, damp, lerp, rng } from '../lib/util.js';
 import { Path } from './path.js';
 import { Zones } from './zones.js';
-import { U, now, setLook, applyFog } from './look.js';
+import { U, W, now, setLook, setLand, applyFog } from './look.js';
 import { createSky, Environment, sunAngle } from './sky.js';
 import { CHUNK, TerrainChunk, section, terrainMaterial } from './terrain.js';
 import { CloudPanorama, CloudSea, SEA, Puffs, bakePuffs, cloudSeaMaterial, puffMaterial } from './clouds.js';
@@ -98,14 +98,16 @@ export async function createWorld({ engine, rail, skySize = 2048 }) {
   const mood = {}; let near = 2, lookAt = -1, envAt = -1, envWait = 0;
   const api = {
     time: 0, sunDir: now.sunDir, night: 0, root, zones, path, clouds,
-    setMission(name, seed = rail.seed) {
-      zones.reset(seed);
+    // land: 'earth', 'ice' or 'space'. time: on the scale of that land (see look.js).
+    setMission(name, seed = rail.seed, land = 'earth', time = name === 'night' ? .75 : .22) {
+      setLand(land); lookAt = -1; air.many(W.air.value > .5);
+      zones.reset(seed, land);
       for (const s of slots) {
         s.k = null;
         s.group.visible = false;
       }
       job = null;
-      api.setTime(name === 'night' ? .75 : .22);
+      api.setTime(time);
       envAt = -1;
       api.ready(0);
     },
@@ -128,7 +130,7 @@ export async function createWorld({ engine, rail, skySize = 2048 }) {
       for (const c of slots) if (c.group.visible) { const far = c.k > center + near ? 1 : 0; c.terrain.lod(far); c.props.lod(far); c.life.show(now.night); }
       const here = zones.at(s, mood);
       air.rig.copy(at);
-      air.amount.value = damp(air.amount.value, Math.max(now.night * .8, clamp(here.sakura * 1.3)), 1, dt);
+      air.amount.value = damp(air.amount.value, Math.max(now.night * .8, W.air.value, clamp(here.sakura * 1.3)), 1, dt);
       air.mesh.visible = air.amount.value > .02;
       envWait -= dt; clouds.update(now.sunDir, dt, envAt < 0);
       if (Math.abs(envAt - lookAt) > .004 && envWait <= 0 || envAt < 0) { env.update(now.sunDir); envAt = lookAt; envWait = .5; }

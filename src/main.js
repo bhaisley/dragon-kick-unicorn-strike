@@ -15,6 +15,7 @@ import { createPreston } from './heroes/preston.js';
 import { FILL, brighten, createSculpt, dress, dressMount, dressPup, loadModel } from './heroes/sculpt.js';
 import { createCorgi } from './heroes/corgi.js';
 import { Game } from './game/game.js';
+import { MISSIONS } from './game/level.js';
 import { COMIC } from './game/hero.js';
 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search);
@@ -41,7 +42,7 @@ const callbacks = {
   onFull() { full.toggle(); },
   onSwap() { if (!input.pads.length) return; input.swapped = !input.swapped; keep('swapped', input.swapped); audio.play('select'); devices(); ui.hop('yuki'); ui.hop('preston'); },
   onSound(n) { audio.unlock(); audio.play(n); },
-  onPreview(o) { if (game) { game.preview = o; devices(); } },
+  onPreview(o) { if (o.mission) audio.bring(MISSIONS[o.mission].songs); if (game) { game.preview = o; devices(); } },
 };
 // What is remembered between visits besides the settings
 const keep = (k, v) => { try { v ? localStorage.setItem('dk-' + k, 1) : localStorage.removeItem('dk-' + k); } catch { /* private window */ } }, kept = k => { try { return !!localStorage.getItem('dk-' + k); } catch { return false; } };

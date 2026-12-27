@@ -4,7 +4,7 @@ import * as THREE from '../../vendor/three.js';
 import { clamp, lerp, damp, ease, smooth, noise3 } from '../lib/util.js';
 import { Hero, BOUNDS } from './hero.js';
 import { Foes } from './foes.js';
-import { Boss } from './boss.js';
+import { Boss, BOSSES } from './boss.js';
 import { MISSIONS } from './level.js';
 import { createPickups } from '../heroes/picks.js';
 
@@ -15,7 +15,7 @@ export const LEVELS = {
   normal: { hp: 1.1, rate: 1.7, speed: 28, boss: 1.15, count: 1.3, max: 22, lives: 3, score: 1.5, more: .2 },
   hard:   { hp: 1.4, rate: 2.5, speed: 35, boss: 1.5, count: 1.8, max: 38, lives: 2, score: 2.5, more: .45 },
 };
-const SPEED = 26, STAR_LIFE = 80;
+const FLIGHTS = Object.keys(MISSIONS), SPEED = 26, STAR_LIFE = 80;
 
 export class Game {
   constructor({ engine, world, rail, rig, fx, audio, ui, input, models, settings }) {
@@ -23,7 +23,7 @@ export class Game {
     this.time = 0; this.s = 0; this.speed = 10; this.boost = 0; this.playing = false; this.paused = false; this.screen = 'lobby'; this.mode = 'solo'; this.lead = 'yuki'; this.diff = LEVELS.normal; this.specialCall = 0;
     this.beam = fx.rainbowBeam(); this.fireball = fx.fireball(); this.laser = fx.enemyLaser(); this.shots = []; this.picks = []; this.pickPool = {}; this.pickups = createPickups(); this.trauma = 0; this.rumbleSoft = 0; this.slowT = 0; this.slowTo = 1; this.flashV = 0; this.frame = { pos: new V(), quat: new THREE.Quaternion() };
     this.heroes = { yuki: new Hero(this, 'yuki', models.yuki, models.pupBlue), preston: new Hero(this, 'preston', models.preston, models.pupRed) }; this.both = [this.heroes.yuki, this.heroes.preston];
-    this.foes = new Foes(this); this.bosses = { mech: new Boss(this, 'mech'), serpent: new Boss(this, 'serpent') }; this.boss = null; this.cams = [0, 1].map(() => ({ pos: new V(0, 2, 13), look: new V(0, 0, -30), fov: 60, roll: 0 })); this.camT = 0;
+    this.foes = new Foes(this); this.bosses = Object.fromEntries(BOSSES.map(kind => [kind, new Boss(this, kind)])); this.boss = null; this.cams = [0, 1].map(() => ({ pos: new V(0, 2, 13), look: new V(0, 0, -30), fov: 60, roll: 0 })); this.camT = 0;
     this.hud = { yuki: { screen: { x: .5, y: .5, visible: true } }, preston: { screen: { x: .5, y: .5, visible: true } }, boss: null }; this.lobby();
   }
   // --- modes ---------------------------------------------------------------------------------------------------------------
@@ -38,8 +38,8 @@ export class Game {
     this.clearAll(); this.screen = 'lobby'; this.playing = false; this.input.playing = false; this.both.forEach(h => { h.reset(3); h.pos.x = -h.home.x * .85; h.safe = 0; h.st.mode = 'lobby'; h.st.cheer = false; h.trail.setActive(false); }); this.engine.setSplit(false); this.audio.music('menu'); this.script = null; this.camT = 0;
   }
   start({ mode, hero, mission, level }, from = null) {
-    this.clearAll(); this.mode = mode; this.lead = hero ?? 'yuki'; this.mission = mission; this.level = level; this.diff = LEVELS[level]; const M = this.map = MISSIONS[mission];
-    if (from == null) { this.score = 0; this.stars = 0; this.kills = 0; this.playT = 0; this.continues = 3; this.falls = 0; this.hurts = 0; this.nextLife = STAR_LIFE; from = 0; this.s = 0; this.rail.reset(M.seed); this.world.setMission(mission, M.seed); }
+    this.clearAll(); this.mode = mode; this.lead = hero ?? 'yuki'; this.mission = mission; this.level = level; this.diff = LEVELS[level]; const M = this.map = MISSIONS[mission]; this.audio.bring?.(M.songs);
+    if (from == null) { this.score = 0; this.stars = 0; this.kills = 0; this.playT = 0; this.continues = 3; this.falls = 0; this.hurts = 0; this.nextLife = STAR_LIFE; from = 0; this.s = 0; this.rail.reset(M.seed); this.world.setMission(mission, M.seed, M.land, M.sky[0][0]); }
     this.combo = 0; this.comboT = 0; this.section = from; this.both.forEach(h => { h.reset(this.diff.lives); h.st.mode = 'fly'; h.st.cheer = false; h.pos.x = h.home.x; if (this.mode === 'solo' && h.human) h.pos.x = 0; h.special = from ? .5 : .25; });
     this.engine.setSplit(mode === 'coop'); this.ui.layout(mode, this.lead); this.ui.show('none'); this.screen = 'play'; this.playing = true; this.input.playing = true; this.camT = 0; this.tod = M.sky[from][0]; this.world.setTime(this.tod); this.begin(from); this.ended = false; this.bossGone = false;
   }
@@ -85,10 +85,10 @@ export class Game {
     const r = this.script.next(); if (!r.done) { this.wait = r.value; this.clearT = 15; return; }
     if (this.section + 1 < this.map.sections.length) { this.begin(this.section + 1); this.audio.play('levelUp'); this.ui.announce('Checkpoint!', { kind: 'good' }); this.both.forEach(h => { if (h.out) h.revive(1); else h.heal(this.level === 'easy' ? 5 : this.level === 'normal' ? 2 : 1); }); } else this.win();
   }
-  startBoss(kind, hp) { const b = this.boss = this.bosses[kind]; this.bossGone = false; b.start(hp); this.ui.announce(b.name + '!', { kind: 'boss' }); this.radio(this.talker(), 'Watch out!', { clip: 'watch', yell: true, force: true }); this.audio.music('boss'); this.markBoss = this.time; }
-  bossReady() { this.ui.announce('FIGHT!', { kind: 'warn' }); this.radio('octopus_king', this.boss?.kind === 'serpent' ? 'Get them, my serpent!' : 'You are too little to beat my robot!', { force: true, time: 3200 }); }
+  startBoss(kind, hp, o) { const b = this.boss = this.bosses[kind]; this.bossGone = false; b.start(hp, o); this.ui.announce(b.name + '!', { kind: 'boss' }); this.radio(this.talker(), 'Watch out!', { clip: 'watch', yell: true, force: true }); this.audio.music(o?.song || 'boss'); this.markBoss = this.time; }
+  bossReady() { this.ui.announce('FIGHT!', { kind: 'warn' }); this.radio('octopus_king', this.boss?.K.ready ?? '', { force: true, time: 3200 }); }
   bossDown(b) { for (const h of this.both) h.safe = Math.max(h.safe, 9); this.audio.play('bossRoar', { pitch: .8 }); this.clearShots(_a.set(0, 0, -20), 200, null); this.score += Math.round(10000 * this.diff.score); this.ui.announce(b.name + ' defeated!', { kind: 'good' }); }
-  win() { this.ended = true; this.playing = false; this.input.playing = false; this.screen = 'win'; this.camT = .1; this.partyT = .4; this.engine.setSplit(false); this.ui.show('win'); this.boss = null; this.both.forEach(h => { h.st.cheer = true; h.trail.setActive(false); h.safe = 99; if (h.out) h.revive(1); }); this.audio.music('victory'); this.line('win', this.talker(), 'We did it!'); const n = this.hurts / (this.mode === 'coop' ? 2 : 1) / ({ normal: 1.3, hard: 2 }[this.level] ?? 1) / (this.mission === 'night' ? 1.5 : 1), rank = !this.falls && n <= 5 ? 3 : this.falls <= 1 && n <= 14 ? 2 : 1; this.result = { mission: this.mission, stars: this.stars, score: this.score, robots: this.kills, time: this.playT, rank, next: this.mission === 'day' ? 'night' : null }; this.resultT = 4; for (const h of this.both) this.fx.burst('confetti', h.pos, { count: 60, speed: 12 }); }
+  win() { this.ended = true; this.playing = false; this.input.playing = false; this.screen = 'win'; this.camT = .1; this.partyT = .4; this.engine.setSplit(false); this.ui.show('win'); this.boss = null; this.both.forEach(h => { h.st.cheer = true; h.trail.setActive(false); h.safe = 99; if (h.out) h.revive(1); }); this.audio.music('victory'); this.line('win', this.talker(), 'We did it!'); const n = this.hurts / (this.mode === 'coop' ? 2 : 1) / ({ normal: 1.3, hard: 2 }[this.level] ?? 1) / ((this.map.sections.length - 1) / 2), rank = !this.falls && n <= 5 ? 3 : this.falls <= 1 && n <= 14 ? 2 : 1; this.result = { mission: this.mission, stars: this.stars, score: this.score, robots: this.kills, time: this.playT, rank, next: FLIGHTS[FLIGHTS.indexOf(this.mission) + 1] ?? null }; this.resultT = 4; for (const h of this.both) this.fx.burst('confetti', h.pos, { count: 60, speed: 12 }); }
   heroOut(h) { this.falls++; if (this.both.some(o => o.human && !o.out)) { this.ui.announce(h.cfg.name + ' needs a life!', { kind: 'warn' }); return; } this.ended = true; this.playing = false; this.input.playing = false; this.screen = 'over'; this.fx.target(null, '#fff', 0); this.fx.target(null, '#fff', 1); this.slow(.3, 1.5); this.audio.music(null); this.audio.stinger('gameover'); this.overT = 1.8; }
   resume() { if (this.level !== 'easy') { if (this.continues > 0) this.continues--; else return false; } this.score = Math.floor(this.score / 2); const keep = [this.mode, this.lead, this.mission, this.level]; this.start({ mode: keep[0], hero: keep[1], mission: keep[2], level: keep[3] }, this.section); return true; }
 
@@ -202,7 +202,7 @@ export class Game {
   }
   sendHud() {
     const H = this.hud; for (const h of this.both) { const o = H[h.id]; o.hp = h.hp; o.maxHp = h.maxHp; o.lives = h.lives; o.special = h.special; o.pup = h.run ? 0 : h.pupCharge; o.human = h.human; o.device = h.human ? this.input.device(h.id, this.mode) : 'ai'; o.bubble = h.bubbleT > 0 || h.out; o.out = h.out; o.screen = h.view; }
-    H.score = this.score; H.stars = this.stars; H.combo = this.combo; H.progress = clamp((this.section + clamp(this.secT / this.map.sky[this.section][2])) / this.map.sections.length); H.boss = this.boss && this.boss.on ? (this._b ??= {}, this._b.name = this.boss.name, this._b.hp = this.boss.hp / this.boss.max, this._b) : null; this.ui.hud(H);
+    H.score = this.score; H.mission = this.mission; H.stars = this.stars; H.combo = this.combo; H.progress = clamp((this.section + clamp(this.secT / this.map.sky[this.section][2])) / this.map.sections.length); H.boss = this.boss && this.boss.on ? (this._b ??= {}, this._b.name = this.boss.name, this._b.hp = this.boss.hp / this.boss.max, this._b) : null; this.ui.hud(H);
   }
 }
 const IDLE = { x: 0, y: 0 }, UP = new V(0, 1, 0), FWD = new V(0, 0, 1), _q2 = new THREE.Quaternion(), _s = new V();

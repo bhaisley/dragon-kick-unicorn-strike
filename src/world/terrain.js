@@ -3,7 +3,7 @@ import * as THREE from '../../vendor/three.js';
 import { pbr, detailMap, G } from '../lib/materials.js';
 import { clamp, fbm, lerp, noise3, ridged, smooth } from '../lib/util.js';
 import { noiseTexture, waveTexture } from './noise.js';
-import { U } from './look.js';
+import { U, W } from './look.js';
 const { attribute, texture, vec2, vec3, vec4, float, mix, smoothstep, saturate, positionWorld, normalWorldGeometry, max, abs, cross, Fn } = THREE.TSL;
 
 export const WATER = -13, CHUNK = 160, ROWS = 61, STEP = CHUNK / (ROWS - 1);
@@ -167,23 +167,32 @@ export class TerrainChunk {
   }
 }
 
-// Sandstone bands from the river up, repeated colours give the layered look.
+// Rock bands from the river up, repeated colours give the layered look. One row for each land: sandstone, blue ice, violet crystal rock.
+const ROCKS = [
+  ['#7c3020', '#a5472a', '#b9562e', '#a84a2a', '#c9703a', '#b7532d', '#c46433', '#ad4b2a', '#e0a468', '#bb582f', '#c86a36', '#a24427', '#c2622f', '#d68a4a', '#b04c2a', '#c96e3a', '#e8b67c', '#b9562e', '#9c4026', '#c46836'],
+  ['#2c5c94', '#4a86c0', '#6aa4d8', '#4f8cc6', '#8cc0e8', '#5c98d0', '#78b2e0', '#4680ba', '#c4e2f6', '#5e9ad2', '#86bce6', '#4078b2', '#74aee0', '#a8d4f2', '#4c88c2', '#80b8e4', '#d0e8f8', '#5a96ce', '#3c70a8', '#7ab4e2'],
+  ['#2a1450', '#46207c', '#5a2c98', '#421e76', '#7240b4', '#54288e', '#6636a6', '#3e1c70', '#b06ad8', '#582c96', '#7a48bc', '#381868', '#6838a8', '#9458cc', '#4a2484', '#7444b6', '#c880e4', '#5a2e98', '#341660', '#6a3aaa'],
+];
+const LANDS = ROCKS.length;
 function strataTexture() {
-  const c = ['#7c3020', '#a5472a', '#b9562e', '#a84a2a', '#c9703a', '#b7532d', '#c46433', '#ad4b2a', '#e0a468', '#bb582f', '#c86a36', '#a24427', '#c2622f', '#d68a4a', '#b04c2a', '#c96e3a', '#e8b67c', '#b9562e', '#9c4026', '#c46836'].map(x => new THREE.Color(x)),
-    n = 256, d = new Uint8Array(n * 4), o = new THREE.Color();
-  for (let i = 0; i < n; i++) {
-    const x = i / n * c.length, k = Math.floor(x), t = smooth(.72, 1, x - k);
-    o.lerpColors(c[k], c[(k + 1) % c.length], t).multiplyScalar(1 + .16 * noise3(i * .33) + .1 * noise3(i * .9, 4)).convertLinearToSRGB();
-    d.set([o.r * 255, o.g * 255, o.b * 255, 255].map(v => clamp(v, 0, 255)), i * 4);
-  }
-  const t = new THREE.DataTexture(d, n, 1);
+  const n = 256, d = new Uint8Array(n * LANDS * 4), o = new THREE.Color();
+  ROCKS.forEach((names, row) => {
+    const c = names.map(x => new THREE.Color(x));
+    for (let i = 0; i < n; i++) {
+      const x = i / n * c.length, k = Math.floor(x), t = smooth(.72, 1, x - k);
+      o.lerpColors(c[k], c[(k + 1) % c.length], t).multiplyScalar(1 + .16 * noise3(i * .33) + .1 * noise3(i * .9, 4)).convertLinearToSRGB();
+      d.set([o.r * 255, o.g * 255, o.b * 255, 255].map(v => clamp(v, 0, 255)), (row * n + i) * 4);
+    }
+  });
+  const t = new THREE.DataTexture(d, n, LANDS);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = THREE.RepeatWrapping;
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
 }
-let _strata; export const strata = () => _strata ??= strataTexture();
+let _strata; const strata = () => _strata ??= strataTexture();
+export const rockLayer = x => texture(strata(), vec2(x, W.row.add(.5).div(LANDS))).rgb;
 
 // Cast shadow of the canyon walls far beyond the shadow map: compare the sun with the height of the rims.
 export const canyonSun = hor => {
@@ -196,7 +205,7 @@ export function terrainMaterial() {
   const wide = texture(noise, p.xz.mul(.0045)).toVar(), side = texture(noise, vec2(p.x.add(p.z).mul(.02), p.y.mul(.045))).toVar(), fine = texture(noise, p.xz.mul(.09)).toVar();
   const band = info.x.mul(1.35).add(wide.r.sub(.5).mul(.3)).add(side.r.sub(.5).mul(.05));
   const thin = texture(noise, vec2(.31, p.y.mul(.11).add(side.r.mul(.12)))).b;
-  const rock = texture(strata(), vec2(band, .5)).rgb.mul(thin.mul(.3).add(.85)).mul(side.g.mul(.6).add(.68));
+  const rock = rockLayer(band).mul(thin.mul(.3).add(.85)).mul(side.g.mul(.6).add(.68));
   // Fracture lines: a cell pattern laid on the walls, tall blocks near the river and flatter ones above.
   const steep = saturate(float(1.25).sub(N.y.abs().mul(2))), wall = vec2(p.x.mul(.6).add(p.z).add(side.r.mul(5)), p.y.mul(.62).add(wide.b.mul(8))), split = q => texture(waveTexture(), q).a;
   const crack = max(smoothstep(.5, 1, split(wall.mul(.019))), smoothstep(.55, 1, split(wall.mul(vec2(.061, .043)).add(.4))).mul(.6)).mul(steep).toVar();
@@ -204,10 +213,10 @@ export function terrainMaterial() {
     dry = mix(rock, rock.mul(vec3(.42, .36, .38)), stain.mul(.55));
   const g = texture(detailMap('grass'), p.xz.mul(.22)).b, flat = smoothstep(.52, .8, N.y.add(fine.r.sub(.5).mul(.5))),
     green = flat.mul(smoothstep(.2, .5, info.y.add(wide.r.sub(.5).mul(.7)))).mul(smoothstep(.7, 1.9, info.w.add(fine.r.sub(.5).mul(2.4))));
-  const lawn = mix(vec3(.075, .2, .02), vec3(.26, .42, .045), saturate(fine.r.mul(.8).add(wide.b.sub(.5).mul(1.4)))).mul(g.oneMinus().mul(1.1).add(.45));
-  const sand = mix(dry, vec3(.62, .42, .24).mul(fine.b.mul(.5).add(.7)), flat.mul(.75));
+  const lawn = mix(vec3(W.lawnA), vec3(W.lawnB), saturate(fine.r.mul(.8).add(wide.b.sub(.5).mul(1.4)))).mul(g.oneMinus().mul(1.1).add(.45));
+  const sand = mix(dry, vec3(W.sand).mul(fine.b.mul(.5).add(.7)), flat.mul(.75));
   let c = mix(sand.mul(crack.mul(.45).oneMinus()), lawn, green); const wet = smoothstep(1.6, .1, info.w.add(fine.r.sub(.5).mul(1.6)));
-  c = mix(c, mix(c.mul(.42), vec3(.06, .13, .06), .35), wet).mul(info.z);
+  c = mix(c, mix(c.mul(.42), vec3(W.wet), .35), wet).mul(info.z);
   const m = pbr('rock', { world: true, colorNode: c, rim: .04, bump: 1.1 });
   m.roughnessNode = mix(m.roughnessNode, float(.42), wet.mul(.8));
   m.receivedShadowNode = Fn(([s]) => s.mul(canyonSun(hor)));

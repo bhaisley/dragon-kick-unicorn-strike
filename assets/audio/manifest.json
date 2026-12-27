@@ -47,6 +47,23 @@
    "loop": false,
    "root": 7,
    "lufs": -16.2
+  },
+  "ice": {
+   "file": "ice.mp3?v=a8fcf8af",
+   "bpm": 87.0,
+   "loopStart": 29.9096,
+   "loopEnd": 96.123,
+   "lufs": -16.3,
+   "root": 7
+  },
+  "iceBattle": {
+   "file": "iceBattle.mp3?v=9cb6a52c",
+   "bpm": 124.97,
+   "loopStart": 3.0,
+   "loopEnd": 77.898,
+   "lufs": -16.3,
+   "words": true,
+   "root": 11
   }
  },
  "sfx": {

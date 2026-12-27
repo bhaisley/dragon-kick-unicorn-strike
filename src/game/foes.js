@@ -25,6 +25,15 @@ const PATH = {
   snake(t, f, o) { const u = ease.outCubic(clamp(t / 2.4)); o.set(Math.sin(t * 1.25) * 9 * f.side, f.y + Math.sin(t * 1.9 + 1) * 3.4, lerp(-170, f.z + Math.sin(t * .8) * 6, u)); return leave(t, f, o); },
   // A turning wheel.
   ring(t, f, o) { const u = ease.outCubic(clamp(t / 2.2)), a = f.i / f.n * TAU + t * 1.1 * f.side; o.set(f.x + Math.cos(a) * f.gap * 2, f.y + Math.sin(a) * f.gap * 1.5, lerp(-170, f.z, u)); return leave(t, f, o); },
+  // Wild geese: an arrowhead that slows down in front of the players, then opens in the middle and rushes past on both sides.
+  wedge(t, f, o) {
+    const row = Math.ceil(f.i / 2), w = f.i % 2 ? 1 : -1, u = ease.outCubic(clamp(t / 3)), k = clamp((t - 3.4) / 1.7), x = f.x + w * row * f.gap;
+    o.set(x + (f.i ? w : 0) * k * k * 15 + Math.sin(t * .9) * 2.2 * (1 - k), f.y + Math.sin(t * 1.5 + row) * .9 - row * .5 + (f.i ? 2 : 15) * k * k, lerp(-170, -36 - row * 3.4, u) + k * k * (52 + row * 3.4)); return k < 1;
+  },
+  // Two strands of a screw winding around the flight path.
+  helix(t, f, o) { const u = ease.outCubic(clamp(t / 3)), a = (f.i % 2 ? Math.PI : 0) + (f.i >> 1) * .62 + t * 1.15 * f.side; o.set(f.x + Math.cos(a) * f.gap * 2.1, f.y + Math.sin(a) * f.gap * 1.35, lerp(-190, f.z, u) - (f.i >> 1) * 4.5); return leave(t, f, o); },
+  // Pop up from below, one after the other.
+  rise(t, f, o) { const n = f.n - 1 || 1, x = f.x + (f.i - n / 2) * f.gap; o.set(x + Math.sin(t * .9 + f.i * 1.7) * 1.5, lerp(-34, f.y + Math.sin(f.i * 2.4) * 2.2, ease.outBack(clamp(t / 1.3))) + Math.sin(t * 1.6 + f.i) * .8, f.z + Math.cos(f.i * 2.1) * 4); return leave(t, f, o); },
   // Hover, glow, then charge straight at a hero.
   dive(t, f, o) {
     const u = ease.outCubic(clamp(t / 1.6)), x = f.x + (f.i - (f.n - 1) / 2) * f.gap, y = f.y + Math.sin(f.i * 2.1) * 2.2, go = 2 + f.i * .55;
