@@ -78,11 +78,14 @@ export function createRibbons(ctx) {
           q = l > step ? step / l : 1;
         P[a] = P[b] + dx * q; P[a + 1] = P[b + 1] + dy * q; P[a + 2] = P[b + 2] + dz * q;
       }
+      // The ribbon fades out over the length it has now, so one that is still growing has a soft end too
+      let whole = 1e-4, at = 0; for (let i = 3; i < POINTS * 3; i += 3) whole += Math.hypot(P[i] - P[i - 3], P[i + 1] - P[i - 2], P[i + 2] - P[i - 1]);
       for (let i = 0; i < POINTS; i++) {
-        const a = Math.max(0, i - 1) * 3, b = Math.min(POINTS - 1, i + 1) * 3, u = i / (POINTS - 1), taper = Math.sqrt(Math.min(1, .12 + i * .2));
+        const c = i * 3; if (i) at += Math.hypot(P[c] - P[c - 3], P[c + 1] - P[c - 2], P[c + 2] - P[c - 1]);
+        const a = Math.max(0, i - 1) * 3, b = Math.min(POINTS - 1, i + 1) * 3, u = at / whole, taper = Math.sqrt(Math.min(1, .12 + i * .2));
         for (let s = 0; s < 2; s++) {
           const o = o0 + (i * 2 + s) * FLOATS; data[o] = P[i * 3]; data[o + 1] = P[i * 3 + 1]; data[o + 2] = P[i * 3 + 2]; data[o + 3] = s * 2 - 1;
-          data[o + 4] = u * r.length; data[o + 5] = P[b] - P[a]; data[o + 6] = P[b + 1] - P[a + 1]; data[o + 7] = P[b + 2] - P[a + 2]; data[o + 8] = u;
+          data[o + 4] = at; data[o + 5] = P[b] - P[a]; data[o + 6] = P[b + 1] - P[a + 1]; data[o + 7] = P[b + 2] - P[a + 2]; data[o + 8] = u;
           data[o + 9] = r.width * taper; data[o + 10] = r.style; data[o + 11] = r.seed; data[o + 12] = r.power;
         }
       }

@@ -10,6 +10,8 @@ import * as THREE from '../../vendor/three.js';
 const { Fn, uniform, float, vec2, vec3, vec4, texture, positionGeometry, normalGeometry, positionView, positionWorld, normalWorldGeometry, normalView, normalViewGeometry, dFdx, dFdy, abs, sign, dot, cross, normalize, max, mix, pow, clamp, saturate, cameraPosition, faceDirection, color: tcolor, materialColor, vertexColor, positionViewDirection } = THREE.TSL;
 
 // Shared, animated values. The engine and the world write them; any material may read them.
+// Meshes on this layer are drawn by the pre-pass only, to say how something moves that the main picture draws without depth
+export const STAMP = 5;
 export const G = {
   time: uniform(0),
   sunDir: uniform(new THREE.Vector3(.4, .6, -.6).normalize()),   // towards the sun or moon

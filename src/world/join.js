@@ -39,10 +39,11 @@ export class Sheet extends Joint {
     super(slots); this.casts = casts; this.back = back; this.points = points; const g = this.geometry = new THREE.BufferGeometry(); this.all = this.lit = 0;
     for (const k in sizes) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(slots * points * sizes[k]), sizes[k]));
     this.triangles = Array(slots).fill(null); this.room(most);
-    const m = this.mesh = new THREE.Mesh(g, material); m.castShadow = casts; m.receiveShadow = shaded; m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = order; shadowStops(m, n => g.setDrawRange(0, n), () => this.all, () => this.lit);
+    const m = this.mesh = new THREE.Mesh(g, material); m.castShadow = casts; m.receiveShadow = shaded; m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = order; shadowStops(m, n => this.range(n), () => this.all, () => this.lit);
   }
   // The stretch of an attribute that belongs to chunk i
   array(i, k) { const a = this.geometry.attributes[k], n = this.points * a.itemSize; return a.array.subarray(i * n, (i + 1) * n); }
+  range(n) { this.geometry.setDrawRange(0, Math.max(3, n)); }      // never nothing at all, which Chrome warns about
   room(n) { this.geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(n), 1)); }
   // Chunk i has new corners. index: its triangles, or null when there is nothing. ball: around them.
   filled(i, index, count = index?.length ?? 0) {
@@ -54,7 +55,7 @@ export class Sheet extends Joint {
   pack(list, lit) {
     let total = 0, n = 0; for (const i of list) total += this.parts[i].n; if (total > this.geometry.index.count) this.room(Math.ceil(total * 1.2)); const to = this.geometry.index.array; this.lit = 0;
     list.forEach((i, j) => { const from = this.triangles[i], shift = i * this.points, count = this.parts[i].n; for (let q = 0; q < count; q++) to[n++] = from[q] + shift; if (j < lit) this.lit = n; });
-    this.all = n; this.geometry.setDrawRange(0, n); this.mesh.visible = n > 0; if (n) { const a = this.geometry.index; a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }
+    this.all = n; this.range(n); this.mesh.visible = n > 0; if (n) { const a = this.geometry.index; a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }
   }
 }
 

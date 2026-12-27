@@ -803,16 +803,25 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
     const spaces = [...text.matchAll(/ /g)].map(m => m.index), middle = spaces.sort((a, b) => Math.abs(a - text.length / 2) - Math.abs(b - text.length / 2))[0];
     return middle ? [text.slice(0, middle), text.slice(middle + 1)] : [text];
   }
+  // One message at a time in the middle of each picture. With two players a short one for both appears in both halves; only the big banners cross the whole screen.
   function announce(text, { kind = 'good', who } = {}) {
-    text = String(text); const lane = mode === 'coop' && views[who] ? views[who].lane : wideLane, small = kind === 'good' || kind === 'warn';
-    if (small && lane.querySelector('.level, .boss, .special')) return;      // small messages never cut off a big banner
+    text = String(text); const small = kind === 'good' || kind === 'warn', big = '.level, .boss, .special', halves = HEROES.map(id => views[id].lane), own = mode === 'coop' && views[who]?.lane;
+    if (own && wideLane.querySelector(big)) return;
+    if (!own && !small) for (const lane of halves) lane.replaceChildren();
+    for (const lane of own ? [own] : mode === 'coop' && small ? halves : [wideLane]) {
+      if (small && (lane.querySelector(big) || wideLane.querySelector(big))) continue;      // small messages never cut off a big banner
+      if (who && kind === 'good' && lane.querySelector('.warn')) continue;                  // and a cheer never covers a warning
+      lane.replaceChildren(shout(text, kind, who));
+    }
+  }
+  function shout(text, kind, who) {
     const lines = splitLines(text), words = h('.words', h('.lines', lines.map(line => lettering(line))));
     if (kind !== 'special') words.prepend(shoutIcon(text, kind) ?? '');
     else for (const hero of HEROES) if (!who || who === hero) words[hero === 'yuki' || who ? 'prepend' : 'append'](h('.cut-in', faceOf(hero, true)));   // no `who`: a move by both heroes
     const el = h('div', { class: 'shout ' + kind, style: `--len:${Math.max(7, ...lines.map(line => line.length))}` }, h('.band'), words);
     if (views[who]) el.dataset.hero = who; else if (kind === 'special') el.classList.add('duo-move');
     if (lines.length > 1) el.classList.add('two-lines');
-    el.addEventListener('animationend', e => { if (e.target === el) el.remove(); }); lane.replaceChildren(el);
+    el.addEventListener('animationend', e => { if (e.target === el) el.remove(); }); return el;
   }
 
   // ---- touch controls: a floating thumb stick on the left, four round buttons on the right
@@ -885,6 +894,6 @@ function loadStyles(ui) {
   ui.style.visibility = 'hidden';                      // no flash of unstyled text
   return new Promise(done => {
     const show = () => { ui.style.visibility = ''; done(); };
-    document.head.append(h('link', { rel: 'stylesheet', href: packed ?? new URL('./ui.css?v=4e36fcd9', import.meta.url).href, onload: show, onerror: show })); setTimeout(show, 10000);
+    document.head.append(h('link', { rel: 'stylesheet', href: packed ?? new URL('./ui.css?v=39fa6bd2', import.meta.url).href, onload: show, onerror: show })); setTimeout(show, 10000);
   });
 }

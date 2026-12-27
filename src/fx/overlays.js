@@ -1,8 +1,9 @@
 // Things that help the player read the action: comic words, lock-on reticles, bubble shields and speed lines.
 import * as THREE from '../../vendor/three.js';
 import { TAU, clamp, damp, ease } from '../lib/util.js';
+import { STAMP } from '../lib/materials.js';
 import { G, STREAM, fxMaterial, fxMesh, hue, nearFade, plainColor, project, sceneColorNode, quad, quadGeometry, rand, rot2, strip, toColor, toView, toViewDir, vary } from './common.js';
-const { Fn, float, int, vec2, vec3, vec4, instanceIndex, texture, texture3D, uniform, mix, smoothstep, saturate, fract, abs, sin, cos, max, min, pow, length, normalize, select, dot, positionGeometry } = THREE.TSL;
+const { Fn, float, int, vec2, vec3, vec4, instanceIndex, texture, texture3D, uniform, mix, smoothstep, saturate, fract, abs, sin, cos, max, min, pow, length, normalize, select, dot, positionGeometry, mrt } = THREE.TSL;
 
 // ---- comic words -------------------------------------------------------------------------------------------------------------
 const FONT = '"Dela Gothic One", "Luckiest Guy", Impact, "Arial Black", sans-serif', words = new Map(), W = 512, H = 288;
@@ -43,16 +44,17 @@ export function createPops(ctx) {
   const geo = quadGeometry(), blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
   const slots = Array.from({ length: 6 }, () => {
     const pos = uniform(new THREE.Vector3()), look = uniform(new THREE.Vector4(1, 0, 0, 1)), map = texture(blank), q = vary('vec2', 'cpUV');
-    const mat = fxMaterial({
-      depthTest: false,
-      // Grows with distance a little, so a far-away hit is still readable for a small child.
-      vertex: Fn(() => {
-        q.assign(quad.mul(.5).add(.5)); const vp = toView(pos).toVar(), s = look.x.mul(max(vp.z.negate().div(17), .55));
-        vp.xy.addAssign(rot2(quad.mul(vec2(1, H / W)), look.y).mul(s)); return project(vp);
-      })(),
-      fragment: Fn(() => { const c = map.sample(vec2(q.x, q.y)); return vec4(sceneColorNode(c.rgb), 1).mul(c.a.mul(look.w)); })(),
-    });
-    const m = fxMesh(geo, mat, 60); m.visible = false; ctx.root.add(m); ctx.warmables.push(m); return { m, pos, look, map, age: 9, tilt: 0 };
+    // Grows with distance a little, so a far-away hit is still readable for a small child.
+    const vertex = () => Fn(() => {
+      q.assign(quad.mul(.5).add(.5)); const vp = toView(pos).toVar(), s = look.x.mul(max(vp.z.negate().div(17), .55));
+      vp.xy.addAssign(rot2(quad.mul(vec2(1, H / W)), look.y).mul(s)); return project(vp);
+    })();
+    const mat = fxMaterial({ depthTest: false, vertex: vertex(), fragment: Fn(() => { const c = map.sample(vec2(q.x, q.y)); return vec4(sceneColorNode(c.rgb), 1).mul(c.a.mul(look.w)); })() });
+    // A word stands still on the screen. Without this stamp in the pre-pass, smoothing and motion blur would follow what rushes past behind it and tear its edges.
+    const still = new THREE.MeshStandardNodeMaterial({ depthFunc: THREE.AlwaysDepth, alphaTest: .5, side: THREE.DoubleSide, fog: false });
+    Object.assign(still, { vertexNode: vertex(), colorNode: vec4(0, 0, 0, map.sample(vec2(q.x, q.y)).a.mul(look.w)), normalNode: vec3(0, 0, 1), metalnessNode: float(0), roughnessNode: float(1), mrtNode: mrt({ velocity: vec2(0) }) });
+    const m = fxMesh(geo, mat, 60), stamp = fxMesh(geo, still, 60); stamp.layers.set(STAMP); for (const o of [m, stamp]) { o.visible = false; ctx.root.add(o); ctx.warmables.push(o); }
+    return { m, stamp, pos, look, map, age: 9, tilt: 0 };
   }); let next = 0;
   return {
     // Drawing a word and sending it to the graphics card takes long enough to be felt, so all of them are made while the game loads.
@@ -63,7 +65,7 @@ export function createPops(ctx) {
     },
     update(dt) {
       for (const s of slots) {
-        s.age += dt; const t = s.age / .95, on = t < 1; s.m.visible = on || ctx.warm;
+        s.age += dt; const t = s.age / .95, on = t < 1; s.m.visible = s.stamp.visible = on || ctx.warm;
         if (!on) { s.look.value.set(0, 0, 0, 0); continue; } const grow = t < .28 ? ease.outBack(t / .28) : 1 + (t - .28) * .12; s.pos.value.y += dt * 1.3;
         s.look.value.set(2.7 * grow, s.tilt * (1 + Math.max(0, .3 - t) * 3), 0, clamp((1 - t) / .22));
       }

@@ -20,7 +20,7 @@ const KINDS = {
     ready: 'Get them, my serpent!', mad: 'Now I am REALLY angry!', lost: 'Noooo! My beautiful robot!' },
   penguin:    { make: createPenguin, scale: 1.75, stand: [-2, -44, 12], cycle: ['fire', 'punch', 'missiles', 'punch', 'laser'], form: 'wall', waves: 4, from: 'cannon', beam: 'chest', slide: true,
     ready: 'Slide, penguin, slide!', mad: 'Faster, penguin! Faster!', lost: 'My poor penguin!' },
-  yeti:       { make: createYeti, scale: 2.2, stand: [-4, -52, 8], cycle: ['fire', 'punch', 'laser', 'missiles', 'punch'], form: 'boulders', waves: 5, from: 'cannon', beam: 'mouth',
+  yeti:       { make: createYeti, scale: 2.2, stand: [-1.5, -52, 8], cycle: ['fire', 'punch', 'laser', 'missiles', 'punch'], form: 'boulders', waves: 5, from: 'cannon', beam: 'mouth',
     ready: 'My yeti will freeze your noses!', mad: 'Now I am ICE COLD angry!', lost: 'Noooo! My fluffy yeti!' },
   shark:      { make: createShark, scale: 1.65, length: 44, cycle: ['punch', 'fire', 'missiles', 'laser', 'punch'], form: 'spiral', waves: 9, from: 'mouth', beam: 'mouth',
     ready: 'Bite them, my shark!', mad: 'My shark is hungry now!', lost: 'Bad shark! Come back!' },
@@ -89,7 +89,7 @@ export class Boss {
   // The giant fist (or the serpent's own body) rushes through one side of the screen: get out of the way
   punch(dt, k) {
     const g = this.game; if (!this.lane || this.t < dt * 1.5) { this.lane = this.target.clone(); this.did = false; g.ui.announce('DODGE!', { kind: 'warn' }); g.audio.play('swoosh', { pitch: .6 }); } g.markLane(this.lane, k < .55 ? k / .55 : 0);
-    if (k > .55 && !this.did) { this.did = true; g.shake(.9); g.audio.play('bigHit'); g.fx.shock(_a.copy(this.lane).setZ(-2), 9, '#ff5a3c'); g.fx.burst('smoke', _a, { count: 20, speed: 16 }); for (const h of g.fliers()) if (Math.hypot(h.pos.x - this.lane.x, (h.pos.y - this.lane.y) * 1.2) < 4.2) h.hit(1); }
+    if (k > .55 && !this.did) { this.did = true; g.shake(.9); g.audio.play('bigHit'); g.fx.shock(_a.copy(this.lane).setZ(-2), 9, '#ff5a3c'); if (this.kind === 'yeti') { g.fx.burst('gear', _a, { count: 16, speed: 17, size: .7, color: '#a8e8ff' }); g.fx.burst('sparkle', _a, { count: 24, speed: 14, size: 1, color: '#d8f6ff' }); } else g.fx.burst('smoke', _a, { count: 20, speed: 16 }); for (const h of g.fliers()) if (Math.hypot(h.pos.x - this.lane.x, (h.pos.y - this.lane.y) * 1.2) < 4.2) h.hit(1); }
   }
   // Reactor beam: a thin warning line, then a thick beam that sweeps across. The reactor is open, so it takes extra damage.
   laser(dt, k) {

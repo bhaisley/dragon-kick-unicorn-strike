@@ -12,7 +12,7 @@
 //
 // Quality tiers trade steps for speed. `auto` measures frame time and moves between them.
 import * as THREE from '../vendor/three.js';
-import { G } from './lib/materials.js';
+import { G, STAMP } from './lib/materials.js';
 import { clamp, damp } from './lib/util.js';
 const { pass, mrt, output, velocity, normalView, metalness, roughness, vec2, vec3, vec4, float, int, uniform, sample, screenUV, uv, packNormalToRGB, unpackRGBToNormal, builtinAOContext, builtinShadowContext, renderOutput, mix, smoothstep, length, dot, fract, sin, saturate, max, min, Fn, Loop, luminance, time, interleavedGradientNoise, screenCoordinate, texture, color, context, diffuseColor } = THREE.TSL;
 
@@ -40,6 +40,16 @@ const inPre = b => !!b.renderer.getMRT()?.outputNodes.velocity, solid = m => !m.
   skip(THREE.MeshPhysicalNodeMaterial.prototype, 'setupVariants', THREE.MeshStandardNodeMaterial.prototype.setupVariants);
   // Shadows are the same for every view. Drawn with the context of one view, their programs would be thrown away and made again whenever the number of players changes.
   const S = THREE.ShadowNode.prototype, cast = S.updateShadow, none = context({}); S.updateShadow = function (frame) { const r = frame.renderer, was = r.contextNode; r.contextNode = none; try { cast.call(this, frame); } finally { r.contextNode = was; } };
+}
+
+// Every skeleton gets room for 48 bones. Their number is part of a program's text, so without this every figure would need its own set of programs.
+{
+  const K = THREE.Skeleton.prototype, init = K.init, spare = new THREE.Bone(), unit = new THREE.Matrix4(), m = new THREE.Matrix4(), ROOM = 48;
+  K.init = function () {
+    init.call(this); const n = this.used = this.bones.length, more = Math.max(0, ROOM - n); if (!more) return;
+    this.bones = [...this.bones, ...Array(more).fill(spare)]; this.boneInverses = [...this.boneInverses, ...Array(more).fill(unit)]; const all = new Float32Array(ROOM * 16); for (let i = n; i < ROOM; i++) unit.toArray(all, i * 16); this.boneMatrices = all;
+  };
+  K.update = function () { const n = this.used; for (let i = 0; i < n; i++) m.multiplyMatrices(this.bones[i]?.matrixWorld ?? unit, this.boneInverses[i]).toArray(this.boneMatrices, i * 16); if (this.boneTexture) this.boneTexture.needsUpdate = true; };
 }
 
 // three.js remembers each object's last matrix per draw, which breaks object motion vectors when two views
@@ -91,7 +101,7 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
     lift: uniform(new THREE.Color(0, 0, 0)), tint: uniform(new THREE.Color(1, 1, 1)), grain: uniform(.018), fade: uniform(0),
   };
   const blurScale = uniform(1);
-  const sluggish = !webgpu || /firefox/i.test(navigator.userAgent); let tier, name; const kept = new Map(), preMRT = [];         // finished pipelines are kept, so switching between one and two players is instant
+  const sluggish = !webgpu || /firefox/i.test(navigator.userAgent); let tier, name; const kept = new Map(), preMRT = [], stamped = new THREE.Layers(); stamped.enable(STAMP);         // finished pipelines are kept, so switching between one and two players is instant
 
   function build(q) {
     name = q; tier = split ? splitTier(TIERS[q]) : { ...TIERS[q] };
@@ -105,7 +115,7 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
     const main = pass(scene, camera); passes.push(main); main.setResolutionScale(tier.scale); main.setMRT(mrt({ output }));   // its own MRT per view: without it both views share, and rebuild, one set of shaders
     let img, vel, depth;
     if (tier.taa) {
-      const pre = pass(scene, camera); passes.push(pre); pre.setResolutionScale(tier.scale); pre.transparent = false;
+      const pre = pass(scene, camera); passes.push(pre); pre.setResolutionScale(tier.scale); pre.transparent = false; pre.setLayers(stamped);
       // Split screen draws the metalness too, unused, because then it needs no programs of its own for this pass
       const metal = TIERS[name].ssr;
       pre.setMRT(preMRT[+!!metal] ??= mrt({ output: packNormalToRGB(normalView), velocity, ...(metal ? { metalrough: vec2(metalness, roughness) } : {}) }));

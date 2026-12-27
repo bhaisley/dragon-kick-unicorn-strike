@@ -136,6 +136,7 @@ export function createBossModel(kind, gltf, kingFile = null) {
   if (F?.ice) { root.add(b.ice, b.trail); hand = { from: has(F.ice) }; }
   if (F?.arm) { const chain = F.arm.map(has), tip = has('hit_armL') ?? chain.at(-1), p = chain.map(o => o.getWorldPosition(new V())), end = p.at(-1).clone().add(A.copy(p.at(-1)).sub(p.at(-2))), far = [0]; [...p, end].forEach((v, i, a) => { if (i) far.push(far[i - 1] + v.distanceTo(a[i - 1])); });
     hand = { chain, far, axis: chain.map((o, i) => o.worldToLocal((p[i + 1] ?? end).clone()).normalize()), pos: chain.map(() => new V()), q: chain.map(() => new THREE.Quaternion()) }; root.add(b.link, b.trail); }
+  const near = fly => lerp(1, .42, fly);      // the block of ice gets smaller on its way, or it would hide both heroes when it arrives; there it breaks (boss.js, punch)
   function reach(fly, t) {
     const on = fly > .002; if (b.link) b.link.scale.setScalar(1e-4); if (b.trail) b.trail.scale.setScalar(1e-4); hand?.show?.(on); if (!on || !hand) return;
     const goal = group.parent ? group.parent.localToWorld(A.copy(lane)) : A.copy(lane), along = B, unit = group.getWorldScale(S1).x * D.size;
@@ -143,7 +144,7 @@ export function createBossModel(kind, gltf, kingFile = null) {
       const o = hand.bone, from = o.getWorldPosition(C); along.copy(goal).sub(from).normalize(); goal.addScaledVector(along, -hand.len * unit * .8); const stump = X.copy(from);
       P1.setFromUnitVectors(Y.copy(hand.reach).normalize().applyQuaternion(o.getWorldQuaternion(Q)), along).multiply(Q); Q.slerp(P1, Math.min(1, fly * 6)); put(o, Z.copy(from).lerp(goal, fly), Q); b.trail.scale.setScalar(tiny(step(fly, 0, .1))); link(stump, Z, unit * 1.3);
     } else if (hand.from) {
-      const from = hand.from.getWorldPosition(C); along.copy(goal).sub(from).normalize(); Z.copy(from).lerp(goal, fly); M.copy(root.matrixWorld).invert(); b.ice.position.copy(Z).applyMatrix4(M); b.trail.position.copy(b.ice.position); b.trail.quaternion.setFromUnitVectors(UP, Y.copy(along).transformDirection(M)); b.trail.scale.setScalar(2 * D.size);
+      const from = hand.from.getWorldPosition(C); along.copy(goal).sub(from).normalize(); Z.copy(from).lerp(goal, fly); M.copy(root.matrixWorld).invert(); b.ice.position.copy(Z).applyMatrix4(M); b.trail.position.copy(b.ice.position); b.trail.quaternion.setFromUnitVectors(UP, Y.copy(along).transformDirection(M)); b.trail.scale.setScalar(tiny(2 * D.size * v.ice * near(fly)));
     } else {
       const { chain, far, axis, pos, q } = hand, base = chain[0].getWorldPosition(C), all = far.at(-1); along.copy(goal).sub(base); const span = along.length(); along.divideScalar(span); X.set(-along.z, 0, along.x).normalize();
       chain.forEach((o, i) => { o.getWorldPosition(pos[i]); o.getWorldQuaternion(q[i]); });
@@ -208,7 +209,7 @@ export function createBossModel(kind, gltf, kingFile = null) {
     if (a === 'intro') { f.run = step(k, .28, .5) * (k < .5 && beat > .7 ? .3 : 1); f.core = step(k, .3, .55); f.thrust = 1; f.shake = .22 * hump(k, .58, .66, .84, .94); f.breath = mouthy ? .5 * hump(k, .58, .66, .84, .94) : 0; f.hiss = hump(k, .4, .5, .6, .8); }
     if (a === 'fire') { f.charge = (1 - m.kick) * (1 - step(k, .9, 1)); f.muzzle = m.kick; root.position.z += m.kick * .5; f.shake = m.kick * .05; }
     if (a === 'missiles') { f.pods = 1 - step(k, .85, 1) + m.kick * .6; f.hiss = .8; f.shake = .05; }
-    if (a === 'punch') { f.fly = F ? k < .55 ? step(k, .42, .55) ** 2 : k < .66 ? 1 : 1 - ease.inOut(seg(k, .66, .92)) : 0; f.fist = hump(k, 0, .4, .56, .8); f.ice = step(k, .02, .4) * (1 - step(k, .62, .72)); f.thrust = kind === 'penguin' || kind === 'shark' ? 1 + hump(k, .3, .45, .7, .85) * .8 : .7; }
+    if (a === 'punch') { f.fly = F ? k < .55 ? step(k, .42, .55) ** 2 : k < .66 ? 1 : 1 - ease.inOut(seg(k, .66, .92)) : 0; f.fist = hump(k, 0, .4, .56, .8); f.ice = k < .56 ? step(k, .02, .4) : 0; f.thrust = kind === 'penguin' || kind === 'shark' ? 1 + hump(k, .3, .45, .7, .85) * .8 : .7; }
     if (a === 'laser') { const load = seg(k, 0, .34), on = k > .34 && k < .95 ? 1 : 0; f.core = 1.2 + load + on * .8; f.coreFx = on ? 1.25 + beat * .2 : load * (.7 + .3 * beat); f.breath = mouthy ? f.coreFx : 0; f.shake = on * .12 + load * .05; f.hiss = on; f.cold = mouthy && on ? 1 : 0; }
     if (a === 'stagger') { const w = hump(k, .04, .1, .8, .95); f.dizzy = w; f.core = 1 + w * (.7 + .7 * beat); f.coreFx = w * (.6 + .4 * beat); f.run = 1 - w * (beat > .55 ? .6 : .1); f.thrust = .35; f.hiss = w; }
     if (a === 'defeat') { const fit = 1 - step(k, .4, .6); f.dead = Math.max(k, .001); f.eject = seg(k, .5, 1); f.core = fit * (.6 + 1.2 * beat); f.coreFx = fit * .9; f.run = fit * (beat > .5 ? 1 : .1); f.dizzy = fit; f.thrust = fit * (.5 + .4 * Math.sin(t * 19)); f.shake = .5 * fit; f.hiss = 1; }
@@ -219,7 +220,7 @@ export function createBossModel(kind, gltf, kingFile = null) {
     L('flame', .5 * Math.min(1.4, v.thrust)); const lick = Math.max(.01, v.thrust * (1 + Math.sin(t * 47) * .08 + Math.sin(t * 31) * .06)); D.jets.forEach((_, i) => b['jet' + i].scale.set(1, spine ? 1 : lick, spine ? lick : 1));
     L('coreFx', f.coreFx * .6); size('coreFx', D.core * (.95 + f.coreFx * .42)); L('charge', f.charge * .8); size('charge', f.charge * R0 * (.7 + Math.sin(t * 31) * .06)); L('muzzle', f.muzzle); size('muzzle', f.muzzle * R0 * 1.1); L('breath', f.breath * .6); size('breath', f.breath * R0 * 1.1 || 0); L('pods', f.pods); size('podL', br.missilesL ? 0 : f.pods * R0 * .55); size('podR', br.missilesR ? 0 : f.pods * R0 * .55);
     L('fistFx', f.fist * .6); if (F) { const g = anchors.fist.getWorldPosition(A); M.copy(root.matrixWorld).invert(); b.fistFx.position.copy(g.applyMatrix4(M)); } size('fistFx', F ? f.fist * R0 * D.size * (.8 + .1 * beat) : 0);
-    L('trail', .8); L('link', .8); L('stars', 1); size('stars', v.stars); stars.rotateOnAxis(UP, dt * 4); if (b.ice) { L('ice', .8); L('iceFx', v.ice * .3); if (f.fly < .002) { M.copy(root.matrixWorld).invert(); b.ice.position.copy(hand.from.getWorldPosition(A).applyMatrix4(M)); } b.ice.scale.setScalar(tiny(v.ice * D.size)); }
+    L('trail', .8); L('link', .8); L('stars', 1); size('stars', v.stars); stars.rotateOnAxis(UP, dt * 4); if (b.ice) { L('ice', .8); L('iceFx', v.ice * .3); if (f.fly < .002) { M.copy(root.matrixWorld).invert(); b.ice.position.copy(hand.from.getWorldPosition(A).applyMatrix4(M)); } b.ice.scale.setScalar(tiny(v.ice * D.size * near(f.fly))); }
     // ── wear
     fire = damp(fire, smooth(.5, 0, hp) * .25 + (f.dead ? step(k, .3, .8) * .45 : 0), 3, dt);
     for (const mt of mat) { mt.time.value = t; mt.hit.value = (s.hurt ?? 0) ** 2 * .35; mt.run.value = f.run * (1 + night * .2); mt.core.value = f.core; mt.burn[0] = fire; parts.forEach((p, i) => { if (i + 1 < SPOTS) mt.burn[i + 1] = damp(mt.burn[i + 1], br[p.name] ? p.name === 'head' ? .55 : .95 : 0, 4, dt); }); }

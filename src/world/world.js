@@ -7,7 +7,7 @@ import { Path } from './path.js';
 import { Zones } from './zones.js';
 import { U, W, now, setLook, setLand, applyFog } from './look.js';
 import { createSky, Environment, sunAngle } from './sky.js';
-import { CHUNK, TerrainChunk, section, terrainMaterial } from './terrain.js';
+import { CHUNK, TerrainChunk, section, terrainMaterial, topY } from './terrain.js';
 import { CloudPanorama, CloudSea, SEA, Puffs, bakePuffs, cloudSeaMaterial, puffMaterial } from './clouds.js';
 import { Life, PropChunk, PropField, createAir } from './props.js';
 import { Sight } from './join.js';
@@ -63,7 +63,9 @@ export async function createWorld({ engine, rail, skySize = 2048 }) {
         p.add(x, o.y + Math.min(y, top), z, size, r.int(4), r.range(-.25, .25), r.range(.85, 1), r.range(1.2, 1.8));
         if (i > 195) tower(p, r, o.x + side * r.range(150, 280) / o.c, o.y + SEA + 6, z);
       } else if (i < 4) {
-        p.add(o.x + side * (60 + d * .6) / o.c, o.y + r.range(38, 90), z, r.range(14, 28), r.int(4), r.range(-.3, .3), r.range(.4, .75), r.range(1.4, 2.2));
+        // Above the tops of the cliffs, because rock would cut a cloud off in a hard line
+        section(path, zones, z, cut); const S = cut.side[side < 0 ? 0 : 1], far = 60 + d * .6, puff = [r.range(38, 90), r.range(14, 28), r.int(4), r.range(-.3, .3), r.range(.4, .75), r.range(1.4, 2.2)], [y, size, , , , wide] = puff;
+        const tops = [-.8, -.4, 0, .4, .8].map(u => far + u * size * wide - S.w).filter(out => out > 0).map(out => topY(cut, S, out)); p.add(o.x + side * far / o.c, o.y + Math.max(y, ...tops.map(t => t + size * .7)), z, ...puff.slice(1));
       } else if (i < 14) {                                    // thin mist on the river, clear of the walls
         section(path, zones, z, cut); const size = r.range(5, 9), room = cut.side[side < 0 ? 0 : 1].w - size * 2.4;
         if (room > 21) p.add(o.x + side * lerp(21, room, r() ** .5) / o.c, o.y - 13 + size * .4, z, size, r.int(4), r.range(-.15, .15), r.range(.14, .3), r.range(1.8, 2.6));

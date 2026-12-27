@@ -401,8 +401,8 @@
 .two-lines { --size: 54; }
 .two-lines .band { height: 2.6em; margin-top: -1.3em; }
 /* both heroes together: fire above, rainbow below, one hero at each end */
-.duo-move { --hero: #a06bff; --time: 2.6s; --size: 68; --pictures: 4.4; }
-.duo-move .words { align-items: flex-end; } .duo-move .cut-in { margin-bottom: -.6em; }
+.duo-move { --hero: #a06bff; --time: 2.6s; --size: 68; --pictures: 5; }
+.duo-move .words { align-items: flex-end; gap: .55em; } .duo-move .cut-in { margin-bottom: -.6em; }
 .duo-move .cut-in:last-child { margin: -.94em -.44em -.6em 0; animation-name: cut-in-right; }
 @keyframes cut-in-right { 0% { translate: 4em 0; } 14% { translate: -.1em 0; } 100% { translate: -.25em 0; } }
 .special[data-hero=yuki] b, .duo-move .lettering:last-child b { background-image: linear-gradient(100deg, #ff5a9a, #ff9d3a, #ffe14a, #5fe07a, #3fc4ff, #b07bff); }
