@@ -15,15 +15,16 @@ export async function loadModel(file, progress) {
 
 // own: the colours the model was painted with, as the dress-up screen lists them. Mounts have no lamps in their paint, but gold that lights up with the magic.
 function paint(src, own, mount) {
-  const m = new THREE.MeshPhysicalNodeMaterial(), own1 = vec3(src.color.r, src.color.g, src.color.b), t = src.map ? texture(src.map, uv()).rgb.mul(own1) : own1, flash = uniform(0), light = uniform(2.2);
+  const m = new THREE.MeshPhysicalNodeMaterial(), own1 = vec3(src.color.r, src.color.g, src.color.b), map = src.map && texture(src.map, uv()), t = map ? map.rgb.mul(own1) : own1, flash = uniform(0), light = uniform(2.2);
   for (const k of ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (src[k]) { m[k] = src[k]; src[k].anisotropy = 4; } if (src.map) src.map.anisotropy = 8;
   if (src.normalScale) m.normalScale.copy(src.normalScale); m.roughness = src.roughnessMap ? 1 : src.roughness; m.metalness = src.metalnessMap ? 1 : src.metalness; m.sheen = .25; m.sheenRoughness = .5;
   const tint = { hair: uniform(new THREE.Color(1, 1, 1)), skin: uniform(new THREE.Color(1, 1, 1)), outfit: uniform(new THREE.Color(1, 1, 1)), mount: uniform(new THREE.Color(1, 1, 1)) };
   // The paint keeps to clear groups of colour: white cloth, warm skin, dark brown hair, cyan lights
+  // The belt is half transparent in the paint, which marks it: its white stripe is not cloth and keeps its colour
   const hi = max(t.r, max(t.g, t.b)), lo = min(t.r, min(t.g, t.b)), sat = hi.sub(lo).div(hi.max(.001)), warm = smoothstep(.02, .3, t.r.sub(t.b).div(hi.max(.001)));
   // Above the collar white is eyes and teeth, not cloth, and the brown of the eyes is not hair. (Heights are those of the model at rest, where the top of the head is 1.)
   const p = positionGeometry, face = src.map && !mount, below = !face ? float(1) : smoothstep(.47, .455, p.y), eyes = !face ? float(0) : smoothstep(.095, .08, length(vec2(p.x.abs().sub(.108), p.y.sub(.642)))).mul(step(.08, p.z));
-  if (!src.map) m.name = 'plain'; const cloth = smoothstep(.36, .5, lo).mul(float(1).sub(smoothstep(.12, .25, sat))).mul(below), hair = warm.mul(float(1).sub(smoothstep(.1, .2, hi))).mul(eyes.oneMinus()), skin = warm.mul(smoothstep(.2, .34, hi)).mul(smoothstep(.2, .35, sat));
+  if (!src.map) m.name = 'plain'; const belt = map && !mount ? smoothstep(.55, .9, map.a) : float(1), cloth = smoothstep(.36, .5, lo).mul(float(1).sub(smoothstep(.12, .25, sat))).mul(below).mul(belt), hair = warm.mul(float(1).sub(smoothstep(.1, .2, hi))).mul(eyes.oneMinus()), skin = warm.mul(smoothstep(.2, .34, hi)).mul(smoothstep(.2, .35, sat));
   const lamp = mount ? warm.mul(smoothstep(.35, .55, sat)).mul(smoothstep(.3, .5, t.g)) : smoothstep(.12, .4, min(t.g, t.b).sub(t.r)), hide = mount === 'white' ? cloth : smoothstep(.2, .1, t.g.div(t.r.max(.001))).mul(smoothstep(.5, .75, sat)), swap = uniform(0);
   // Red scales take on a new colour by their brightness, because red paint has no blue or green to make stronger. Orange wings and golden horns stay as they are.
   if (mount) light.value = 0; m.colorNode = mount === 'red' ? vec4(mix(t, tint.mount.mul(t.r.mul(1.9)), hide.mul(swap)), 1) : mount ? vec4(t.mul(mix(vec3(1), tint.mount, hide)), 1) : vec4(t.mul(mix(vec3(1), tint.outfit, cloth)).mul(mix(vec3(1), tint.hair, hair)).mul(mix(vec3(1), tint.skin, skin)), 1);
