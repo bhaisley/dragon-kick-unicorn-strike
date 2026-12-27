@@ -14,6 +14,7 @@ const KIND = {
   spinner: { hp: 4,  pts: 150, wait: 99,  every: 99,  burst: 0 },
   jelly:   { hp: 8,  pts: 200, wait: 1.4, every: 3, burst: 3, spread: .16 },
   crab:    { hp: 12,  pts: 250, wait: 1.2, every: 2.4, burst: 2, spread: .1 },
+  saucer:  { hp: 8,  pts: 300, wait: 1.3, every: 2.7, burst: 2, spread: .12 },
   mech:    { hp: 62, pts: 1500, wait: 1.4, every: 1.8, burst: 3, spread: .13 },
 };
 
@@ -48,7 +49,7 @@ const PATH = {
 function leave(t, f, o) { const k = t - f.stay; if (k > 0) { o.y += k * k * 9; o.z -= k * 14; } return k < 2.4; }
 
 export class Foes {
-  constructor(game) { this.game = game; this.list = []; this.pool = {}; this.aliens = Array.from({ length: 4 }, () => { const a = createAlien(); sleeper(a.group).visible = false; game.rig.add(a.group); return { a, t: 0, on: false, pos: a.group.position, vel: new V() }; }); this.k = 0; }
+  constructor(game) { this.game = game; this.list = []; this.pool = {}; this.aliens = ['green', 'purple', 'green', 'purple'].map(color => { const a = createAlien(color); sleeper(a.group).visible = false; game.rig.add(a.group); return { a, color, t: 0, on: false, pos: a.group.position, vel: new V() }; }); this.k = 0; }
   // Build a few of each kind up front so nothing hitches mid-battle.
   warm(counts) { for (const [t, n] of Object.entries(counts)) { const l = this.pool[t] ??= []; while (l.length < n) l.push(this.make(t)); } }
   make(type) { const m = createRobot(type); sleeper(m.group).visible = false; m.group.rotation.order = 'YXZ'; this.game.rig.add(m.group); return m; }
@@ -104,8 +105,9 @@ export class Foes {
   trip(f, by) { if (f.dead) return; const big = f.type === 'mech'; f.s.tumble = true; f.fall = 0; f.vel.set((Math.random() - .5) * 8, 7, -4); if (big) f.damage(5, by, 'trip'); else { f.dead = f.dying = true; this.game.scored(f, by, 'trip'); } }
   pop(f) {
     const g = this.game; f.gone = true; g.fx.explode(f.pos, f.type === 'mech' ? 5 : 2.2 + f.r * .5, f.type === 'mech' ? 'boss' : 'robot'); g.audio.play(f.type === 'mech' ? 'explodeBig' : 'explode', { pan: f.pos.x / 20, vol: .8 }); g.shake(f.type === 'mech' ? .7 : .16);
-    if (f.type === 'mech' || Math.random() < .12) this.eject(f.pos);
+    if (f.type === 'mech' || Math.random() < (f.type === 'saucer' ? .5 : .12)) this.eject(f.pos, { mech: 'purple', saucer: 'green' }[f.type]);
   }
-  eject(p) { const a = this.aliens.find(a => !a.on); if (!a) return; a.on = true; a.t = 0; a.pos.copy(p); a.vel.set((Math.random() - .5) * 5, 13, 2); a.a.group.visible = true; this.game.audio.play('eject', { vol: .6 }); }
+  // The pilot comes down with a parachute.
+  eject(p, color) { const a = this.aliens.find(a => !a.on && a.color === color) ?? this.aliens.find(a => !a.on); if (!a) return; a.on = true; a.t = 0; a.pos.copy(p); a.vel.set((Math.random() - .5) * 5, 13, 2); a.a.group.visible = true; this.game.audio.play('eject', { vol: .6 }); }
   clear() { for (const f of this.list) { f.m.group.visible = false; this.pool[f.type].push(f.m); f.dead = true; } this.list.length = 0; for (const a of this.aliens) { a.on = false; a.a.group.visible = false; } }
 }

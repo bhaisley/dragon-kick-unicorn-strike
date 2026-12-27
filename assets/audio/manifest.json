@@ -81,6 +81,14 @@
    "lufs": -16.3,
    "root": 7,
    "words": true
+  },
+  "space": {
+   "file": "space.mp3?v=a6405c8f",
+   "bpm": 90.0,
+   "loopStart": 13.7503,
+   "loopEnd": 67.0832,
+   "lufs": -16.2,
+   "root": 11
   }
  },
  "sfx": {

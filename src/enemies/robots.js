@@ -984,6 +984,17 @@ function buildChute(c) {
 // ---------- public ----------
 // The glow in front of a weapon that is about to fire. fx.y is how close the shot is, 0..1.
 export function warning(fx, size) { const o = new THREE.Mesh(QUAD, materials().halo); o.userData.fx = fx; o.userData.size = size; o.frustumCulled = false; o.visible = false; o.renderOrder = 3; return o; }
+// Parts for robots that come as files (models.js), drawn with what is here already: glass over a pilot, and the flame of a thruster, which burns along -Z of its group.
+export function glass(mesh, fx, color) {
+  const g = mesh.geometry, n = g.attributes.position.count, c = new THREE.Color(color); if (!g.attributes.tint) { g.setAttribute('tint', new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => [c.r, c.g, c.b, 1][i & 3]), 4)); g.setAttribute('mat', new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => i & 3 ? 0 : 1), 4)); }
+  mesh.material = materials().air; mesh.userData.fx = fx; mesh.renderOrder = 2; mesh.castShadow = mesh.receiveShadow = false;
+}
+const flames = {};
+export function thruster(fx, r, length, color) {
+  const k = new Kit(), g = flames[[r, length, color]] ??= k.flame([0, 0, 0], FRONT, r, length, color, 3).geometry(k.air), group = new THREE.Group(), bone = new THREE.Bone(), o = new THREE.SkinnedMesh(g, materials().air);
+  o.bind(new THREE.Skeleton([bone], [new THREE.Matrix4()]), IDENTITY); o.frustumCulled = false; o.userData.fx = fx; o.renderOrder = 2; group.add(bone, o); return group;
+}
+export const noise = () => noiseMap();
 const protos = {};
 export const ENEMY_TYPES = Object.keys(TYPES);
 

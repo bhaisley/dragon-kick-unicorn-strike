@@ -50,7 +50,7 @@ export class Game {
   // Puts one of everything in front of the camera so that all shaders are ready before play starts
   warm(on) {
     if (!on) { this.warmed.forEach(f => f()); this.warmed = null; this.camT = 0; return; }
-    this.foes.warm({ drone: 8, watcher: 10, spinner: 6, jelly: 5, bird: 12, crab: 4, mech: 3 }); this.warmed = []; let x = -14;
+    this.foes.warm({ drone: 8, watcher: 10, spinner: 6, jelly: 5, saucer: 6, bird: 12, crab: 4, mech: 3 }); this.warmed = []; let x = -14;
     for (const [type, list] of Object.entries(this.foes.pool)) { const g = list[0]?.group; if (!g) continue; const v = g.visible; g.visible = true; g.position.set(x += 4, 5, 14); this.rig.add(g); this.warmed.push(() => { g.visible = v; }); }
     for (const b of Object.values(this.bosses)) { const g = b.m.group, v = g.visible; g.visible = true; g.position.set(0, 0, 60); this.warmed.push(() => { g.visible = v; }); }
     for (const k of ['star', 'heart', 'ring', 'gem']) this.pick(k, 0, 4, 3); _a.set(0, 3, 6); this.fx.explode(_a, 2, 'robot'); this.fx.explode(_a, 2, 'fire'); this.fx.explode(_a, 2, 'rainbow'); this.fx.shock(_a, 3, '#ffffff'); this.beam.set(true, _a, _b.set(0, 0, 1), 10, 1); this.fireball.set(true, _a, 1, 1); this.laser.set(true, _a, _c.set(4, 3, 6), 1); this.markLane(_a, 1);
