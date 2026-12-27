@@ -10,7 +10,7 @@ Created by **Preston (age 8)** and **Yuki (age 4)**, with help from Dad. The kid
 
 The Octopus King has sent his robots into the canyons. Climb into the saddle, blast them out of the sky, leap off your ride to kick the big ones, and call your corgi when there are too many. Fly alone, or play side by side on a split screen.
 
-![Yuki and Preston facing the Mega Mech above the clouds at night](docs/media/mega-mech-night.webp)
+![Yuki and Preston facing the Mega Mech with the Octopus King in his seat, at night among flying lanterns](docs/media/mega-mech-night.webp)
 
 ## The team
 
@@ -40,14 +40,14 @@ The Octopus King has sent his robots into the canyons. Climb into the saddle, bl
 | ![The Mega Yeti throwing fiery boulders in a frozen canyon](docs/media/mega-yeti-ice.webp) | ![The Octopus King's Mothership over a green slime river](docs/media/mothership-space.webp) |
 | Frozen cliffs, snowy trees and falling snow. The **Robo Penguin** slides at you on his belly, and the **Mega Yeti** has fists the size of a house. | Purple rock, giant mushrooms and a river of slime under a ringed planet. Get past the **Rocket Shark**, then face the Octopus King in his own **Mothership**. |
 
-| ![The Robo Penguin opening his missile racks](docs/media/robo-penguin-ice.webp) | ![The Rocket Shark spitting fireballs](docs/media/rocket-shark-space.webp) |
+| ![The Robo Penguin opening his missile racks](docs/media/robo-penguin-ice.webp) | ![The Rocket Shark swimming through the slime canyon](docs/media/rocket-shark-space.webp) |
 | --- | --- |
 
 Each stretch ends in a checkpoint. Every 80 stars earn an extra life. If you run out of lives, you have three continues, and each one costs half your score. Finish with an orange, purple or **black belt**, depending on how often you got hit.
 
 Choose **Easy** for little pilots, **Normal** for a real challenge, or **Hard** if you want to see how many shots fit in the air. In **Settings**, a hero can blast by themselves, so a small player only has to steer.
 
-[![The Mega Mech opens its reactor at sunset](docs/media/mega-mech-sunset.webp)](https://bhaisley.github.io/dragon-kick-unicorn-strike/)
+[![The Octopus King laughs while his Mega Mech shoots, at sunset](docs/media/mega-mech-sunset.webp)](https://bhaisley.github.io/dragon-kick-unicorn-strike/)
 
 ## Two players
 
@@ -81,7 +81,7 @@ The pictures on this page are straight from the game. It runs on three.js with W
 - **Light:** photographed skies light every object, together with soft sun shadows, ambient occlusion, reflections, drifting fog, film-like tone mapping and bloom.
 - **Motion:** temporal anti-aliasing and motion blur from the real speed of every object.
 - **World:** the canyons, clouds, trees and castles are built by code while you fly. So are most of the robots and all six bosses.
-- **Sound:** a hip-hop and K-pop soundtrack made for the game, and the kids' own voices.
+- **Sound:** a hip-hop and K-pop soundtrack made for the game, and the kids' own voices. Dad speaks the puppies and all the bad guys.
 
 <details>
 <summary><strong>Run it on your computer</strong></summary>
