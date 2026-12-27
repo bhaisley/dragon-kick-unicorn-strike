@@ -162,7 +162,7 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
     if (webgpu) renderer.setCanvasTarget(views[0].target); api.onresize?.(w, h);
   }
   function setSplit(on) {
-    if (on === split) return; split = on; if (on && autoOn) size = Math.max(size, fit);
+    if (on === split) return; split = on; test = first = soft = sure = mute = 0; proven = false; if (on && autoOn) size = Math.max(size, fit);
     if (on && !views[1].canvas) { const c = views[1].canvas = document.createElement('canvas'); canvas.after(c); if (webgpu) views[1].target = new THREE.CanvasTarget(c); else copy = c.getContext('2d'); }
     build(name); resize(w || innerWidth, h || innerHeight);
   }
@@ -179,38 +179,47 @@ export async function createEngine({ canvas, quality = 'high', auto = true, forc
   }
 
   // Automatic quality. The picture size follows the speed within about a second, in small steps that need no new shaders,
-  // so a computer that is busy with something else for a while just gets a softer picture. A whole tier only goes when the
-  // smallest picture is still clearly too slow, because that means building new shaders. Nothing is ever raised a tier in flight.
+  // so a computer that is busy with something else for a while just gets a softer picture.
+  // A lower tier needs new shaders, and building them stops the game for up to three seconds. So it has to be worth it and it has to wait:
+  // when the smallest picture is still too slow, the full size is tried for a moment. If that is hardly slower, the graphics card is not what
+  // is slow and nothing here can help. If it is, the lower tier is due at the start of the next flight, or at once when the game is really slow.
   // The aim is every frame in time: some frames shown twice (50 to 56 a second) already make the picture smaller. A 50 Hz television is steady at 20 ms and counts as fluent.
-  let acc = 0, n = 0, missed = 0, autoOn = auto, settle = 0, slow = 0, late = 0, calm = 0, wait = 5000, grown = Infinity, first = 0, stuck = 0, soft = 0, mute = 0;
+  const LAST = SIZES.length - 1, AWFUL = sluggish ? 40 : 28; let acc = 0, n = 0, missed = 0, autoOn = auto, settle = 0, slow = 0, late = 0, calm = 0, wait = 5000, grown = Infinity, first = 0, soft = 0, mute = 0;
+  let test = 0, proven = false, awful = 0; const due = new Set();   // test: the time of the smallest picture while the full size is tried. due: true for split screen, false for solo
+  let other = 0, sure = 0, rest = 60000; const fell = {};      // other: the time per picture when something else than the graphics card was slow, believed for `sure` ms
   let fit = 0;                                                 // the picture size that split screen needed last time
   function setSize(i) { size = i; resize(w, h); settle = 350; acc = n = missed = late = calm = 0; if (split) fit = i; }
+  function drop() { fell[name] = (fell[name] ?? 0) + 1; const q = ORDER[ORDER.indexOf(name) - 1]; due.clear(); proven = false; first = soft = awful = 0; size = 1; setQuality(q); }
   function govern(ms) {
-    if (!autoOn || document.hidden || !ms) return; if (settle > 0) { settle -= Math.min(ms, 250); return; } grown += ms; mute -= ms;
+    if (!autoOn || document.hidden || !ms) return; if (settle > 0) { settle -= Math.min(ms, 250); return; } grown += ms; mute -= ms; sure -= ms;
     if (ms > 250) { if (++slow < 3) return; } else slow = 0; acc += Math.min(ms, 1000); n++; if (ms > 24) missed++; if (acc < 500) return;
     const avg = acc / n, some = avg > 17.8 && missed > 1 && mute <= 0; acc = n = missed = 0;
-    if (stuck && avg > 21 && avg < stuck * 1.15) return; stuck = 0;
+    if (test) {
+      const small = test; test = 0; if (avg > small * 1.12) { setSize(LAST); proven = true; return; }
+      other = Math.max(avg, small); mute = sure = rest; rest = Math.min(rest * 2, 480000); first = soft = 0; return;
+    }
+    if (sure > 0 && avg < other * 1.3) return;
     if (avg > 21 || some) {
-      calm = 0; if ((late += avg > 30 ? 4 : avg > 21 ? 2 : 1) < 4) return; const i = ORDER.indexOf(name); late = 0;
+      calm = 0; if ((late += avg > 30 ? 4 : avg > 21 ? 2 : 1) < 4) return; late = 0;
       if (grown < 6000) { wait = Math.min(wait * 2, 80000); grown = Infinity; }          // the bigger picture was too much: wait longer before the next try
       if (avg > 21) first ||= avg; else soft ||= avg;
-      if (size < SIZES.length - 1) setSize(Math.min(SIZES.length - 1, size + (avg > 32 ? 2 : 1)));
+      if (size < LAST) setSize(Math.min(LAST, size + (avg > 32 ? 2 : 1)));
       else if (avg < 21) { if (avg > soft * .97) { mute = 90000; setSize(0); } soft = 0; }           // a smaller picture did not help, so give it back
-      else if (i > 0) { size = 1; setQuality(ORDER[i - 1]); }
-      else if (avg > first * .93) { size = 0; stuck = avg; first = 0; setQuality('high'); resize(w, h); }     // nothing helped, so the drawing is not what is slow (a browser saving power, for example)
-    } else { late = Math.max(0, late - 1); if (size && (calm += 500) > wait) { setSize(size - 1); grown = 0; } if (!size) first = soft = 0; }
+      else if (!proven && avg > first * .7) { setSize(0); test = avg; }
+      else if (name !== 'low') { due.add(split); proven = true; awful = avg > AWFUL ? awful + 1 : 0; if (!api.flying || awful > 5) drop(); }
+    } else { late = Math.max(0, late - 1); if (size && (calm += 500) > wait) { setSize(size - 1); grown = 0; due.delete(split); proven = false; } if (!size) first = soft = 0; awful = 0; }
   }
   function setQuality(q) {
-    if (q === 'auto') { autoOn = true; first = stuck = soft = mute = acc = n = calm = late = size = 0; wait = 5000; q = 'high'; } else if (!autoOn) size = 0;
+    if (q === 'auto') { autoOn = true; first = soft = mute = acc = n = calm = late = test = awful = sure = size = 0; due.clear(); proven = false; wait = 5000; rest = 60000; q = 'high'; } else if (!autoOn) size = 0;
     if (q !== name) { build(q); api.onquality?.(q); } resize(w, h);
   }
 
   let t = 0;
   const api = {
-    renderer, scene, camera, views, sun, post, G, webgpu, tier: quality, settings: null, resize, aimSun, setQuality, setSplit, govern,
+    renderer, scene, camera, views, sun, post, G, webgpu, tier: quality, settings: null, flying: false, resize, aimSun, setQuality, setSplit, govern,
     get split() { return split; }, get size() { return SIZES[size]; },
-    // Between flights a slower tier may go up again, if the picture has been fluent
-    renew() { const i = ORDER.indexOf(name); if (autoOn && !size && i < 2 && calm >= 0 && !late) setQuality(ORDER[i + 1]); },
+    // Between flights: the lower tier that is due, or one up again if the picture has been fluent (not when that was too much twice)
+    renew(two = split) { const up = ORDER[ORDER.indexOf(name) + 1]; if (!autoOn) return; if (due.has(two)) drop(); else if (!size && !late && sure <= 0 && up && up !== 'ultra' && !(fell[up] > 1)) setQuality(up); },
     get auto() { return autoOn; }, set auto(v) { autoOn = v; },
     // One picture for the loading screen. It counts as a frame of its own, and it is done when the graphics card is done with it.
     async draw() {

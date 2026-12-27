@@ -31,12 +31,12 @@ addEventListener('error', e => errors.push(String(e.message))); addEventListener
 window.BOOTED = true; $('#fail').hidden = true;
 let game, ui, audio, engine, input, full, last = null, paused = false, shown = 'loading', opened = 0, quiet = 0, told = false, dropped = false, lost = false;
 const callbacks = {
-  onStart(o) { last = o; paused = false; shown = 'none'; audio.muffle(0); audio.stinger('start'); engine.renew(); game.start(o); pointer(); $('#game').focus({ preventScroll: true }); },
+  onStart(o) { last = o; paused = false; shown = 'none'; audio.muffle(0); audio.stinger('start'); engine.renew(o.mode === 'coop'); game.start(o); pointer(); $('#game').focus({ preventScroll: true }); },
   onResume() { if (dropped) { dropped = false; if (!full.on) full.set(true); } paused = false; shown = 'none'; ui.show('none'); input.playing = true; audio.muffle(0); pointer(); },
   onQuit() { paused = false; audio.muffle(0); game.lobby(); show('title'); },
   onRestart() { callbacks.onStart(last); },
   // From the results screen this goes on to the next mission, from the game over screen back to the last checkpoint
-  onContinue() { if (game.screen === 'win') return callbacks.onStart({ ...last, mission: game.result.next ?? last.mission }); paused = false; shown = 'none'; pointer(); if (!game.resume()) callbacks.onStart(last); },
+  onContinue() { if (game.screen === 'win') return callbacks.onStart({ ...last, mission: game.result.next ?? last.mission }); paused = false; shown = 'none'; pointer(); engine.renew(); if (!game.resume()) callbacks.onStart(last); },
   onLook(hero, look) { game?.heroes[hero].model.setLook(look); },
   onSetting(k, v) { settings[k] = v; if (k === 'full') { if (v && !full.on) full.want?.(); } else if (k === 'quality') { if (engine) { engine.auto = v === 'auto'; engine.setQuality(v); } } else if (k === 'music' || k === 'sfx' || k === 'voice') { audio.setVolume({ [k]: v }); if (k === 'voice' && shown !== 'loading') audio.clip('woohoo_yuki'); } },
   onPause() { pause(); },
@@ -152,6 +152,6 @@ const frame = window.FRAME = (sec, ms = sec * 1000) => {
   const t = paused ? 0 : game.update(dt); if (game.screen === 'over' && shown === 'none' && (game.overT -= dt) <= 0) { show('gameover'); ui.gameover({ score: game.score, continues: game.continues }); }
   if (game.screen === 'win' && shown === 'none' && (game.resultT -= dt) <= 0) { show('results'); ui.results(game.result); }
   if (!paused) idle = 0; else if (++idle > 90 && idle % 15) return;      // the pause picture stands still: leave the computer to other programs
-  engine.render(t, shown === 'none' || navigator.userActivation?.hasBeenActive !== false ? ms : 0); check();
+  engine.flying = shown === 'none' && game.screen === 'play'; engine.render(t, shown === 'none' || navigator.userActivation?.hasBeenActive !== false ? ms : 0); check();
 };
 boot().catch(e => { console.error(e); trouble('The game could not start', 'Try a current version of Chrome, Edge, Safari or Firefox with graphics acceleration turned on.', String(e?.message ?? e)); });
