@@ -87,7 +87,9 @@ async function boot() {
   ui = createUI($('#ui'), callbacks, { full: full.can }); Object.assign(settings, ui.settings); await ui.ready; ui.show('loading'); ui.loading(.02, ''); hideHello();
   // A first start can be slow, because the graphics card prepares every effect. Say so, with the facts for whoever helps.
   const begun = performance.now(); let word = null; const patience = () => { if (performance.now() - begun < 12000) return; if (!word) { word = document.createElement('pre'); word.style.cssText = 'position:absolute;left:0;right:0;bottom:10px;margin:0;padding:0 20px;white-space:pre-wrap;text-align:center;font:600 13px/1.4 system-ui;text-shadow:0 1px 3px #000;z-index:20;pointer-events:none'; $('#ui').append(word); } word.textContent = `Getting the pictures ready can take a minute. Please wait.\n${about().replaceAll('\n', '   ')}`; }, watch = setInterval(() => { if (!window.READY) return patience(); clearInterval(watch); word?.remove(); }, 1000);
-  const step = async (p, f) => { at = p; ui.loading(p, ''); patience(); await nextFrame(); const t = performance.now(), r = await f(); console.debug(`boot ${p}: ${Math.round(performance.now() - t)} ms`); return r; };
+  // The signs of the flight are shown once under the loading picture. That goes on during all the steps, so each step lets a few pictures through.
+  const limit = {}, signs = ui.rehearse(limit).catch(e => console.warn(e)).then(() => { limit.done = true; console.debug(`boot signs: ${Math.round(performance.now() - begun)} ms${limit.over ? ', cut short' : ''}`); });
+  const step = async (p, f) => { at = p; ui.loading(p, ''); patience(); for (let n = limit.done ? 1 : 3; n; n--) await nextFrame(); const t = performance.now(), r = await f(); console.debug(`boot ${p}: ${Math.round(performance.now() - t)} ms`); return r; };
   const slow = setTimeout(() => simpler('WebGPU did not answer'), 20000);
   engine = await step(.06, () => { const q = Q.get('q') ?? settings.quality; return createEngine({ canvas: $('#view'), quality: q === 'auto' ? 'high' : q, auto: q === 'auto', forceWebGL: Q.has('gl') || (simple() && !Q.has('webgpu')), dpr: +Q.get('dpr') || undefined }); });
   clearTimeout(slow); let bad = 0; engine.renderer.backend.device?.addEventListener('uncapturederror', e => { if (++bad === 6) simpler(e.error?.message ?? ''); });
@@ -131,7 +133,7 @@ async function boot() {
   };
   world.setMission('day', 1); world.setTime(.45); await step(.76, () => game.warm(true));
   for (const two of [false, true]) { engine.setSplit(two); game.update(1 / 60); const hide = showAll(engine.scene); await step(two ? .81 : .78, () => order(two ? .81 : .78, two ? .84 : .81)); hide(); }
-  await step(.84, async () => { const all = Promise.all([...open, ui.rehearse().catch(e => console.warn(e))]); let done = false; all.then(() => { done = true; }); while (!done) { ui.loading(at = .84 + .1 * built / (jobs.length || 1), ''); await Promise.race([all, new Promise(go => setTimeout(go, 200))]); } });
+  await step(.84, async () => { const all = Promise.all(open).then(() => { setTimeout(() => { limit.over = true; }, 1200); return signs; }); let done = false; all.then(() => { done = true; }); while (!done) { ui.loading(at = .84 + .1 * built / (jobs.length || 1), ''); await Promise.race([all, new Promise(go => setTimeout(go, 200))]); } });
   for (const two of [true, false]) { engine.setSplit(two); game.update(1 / 60); const hide = showAll(engine.scene); await step(two ? .94 : .96, () => engine.draw()); hide(); }
   game.warm(false); await step(.98, () => { game.update(1 / 60); engine.render(1 / 60, 16); });
   for (let i = 0; i < 2; i++) await nextFrame(); ui.loading(1, ''); addEventListener('pointerdown', () => { audio.unlock(); hello(); }); addEventListener('keydown', () => audio.unlock());

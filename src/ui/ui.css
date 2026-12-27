@@ -284,7 +284,7 @@
 .hud { position: absolute; inset: 0; visibility: hidden; }
 .dk[data-screen=none] .hud, .dk[data-screen=pause] .hud { visibility: visible; }
 .dk[data-screen=pause] .hud * { animation-play-state: paused !important; }
-.rehearsal .hud { visibility: visible; opacity: .01; z-index: 5; } .rehearsal .shout { --time: .17s; }      /* shown once behind the loading screen, see rehearse() */
+.rehearsal .hud { visibility: visible; } .page.faint { z-index: -1; } .rehearsal .loading { opacity: .996 !important; } .rehearsal .shout { --time: .17s; }      /* shown once behind the loading screen, see rehearse() */
 .dk[data-mode=coop] { --view: 50vw; }
 .view { position: absolute; inset: 0; overflow: hidden; }
 .dk[data-mode=coop] .view[data-hero=yuki] { right: 50%; } .dk[data-mode=coop] .view[data-hero=preston] { left: 50%; }

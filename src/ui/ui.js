@@ -351,7 +351,7 @@ const padDrawing = () => svg(`<svg class="pad-drawing" viewBox="0 0 260 128"><g 
 // ---------------------------------------------------------------- the interface
 
 export function createUI(root, cb = {}, { full: canFull = false } = {}) {
-  const call = (name, ...args) => cb[name]?.(...args), sound = name => call('onSound', name);
+  const call = (name, ...args) => cb[name]?.(...args), sound = name => { if (!ui.classList.contains('rehearsal')) call('onSound', name); };
   const settings = store.get('settings', { music: .7, sfx: .9, voice: .9, quality: 'auto', autoYuki: true, autoPreston: false, full: false });
   const looks = { yuki: store.get('look.yuki', {}), preston: store.get('look.preston', {}) };
   const pick = store.get('pick', { mode: 'solo', hero: 'yuki', mission: 'day', level: 'normal' });
@@ -865,23 +865,37 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
 
   function hurt(hero) { views[hero]?.edge.animate([{ opacity: 1 }, { opacity: .75, offset: .3 }, { opacity: 0 }], { duration: 650, easing: 'ease-out' }); }
   // Chrome draws the page with graphics programs of its own and builds each one when something first needs it. In a fight that stops the picture,
-  // so everything a flight can show is shown once behind the loading screen: on top of it, but far too faint to see.
-  async function rehearse() {
-    const frames = n => new Promise(done => { const from = performance.now(), next = () => n-- > 0 || performance.now() - from < 190 ? requestAnimationFrame(next) : done(); next(); setTimeout(done, 600); });
-    const hero = (x, more) => ({ hp: 1, maxHp: 5, lives: 3, special: 1, pup: 1, human: true, device: 'keys-left', screen: { x, y: .5, visible: true }, ...more });
-    const hud = more => { const d = { yuki: hero(.3), preston: hero(.7, { hp: 3, special: .5, pup: .5, device: 'xbox', bubble: true }), score: 90210, stars: 7, combo: 3, progress: .4, mission: 'night', boss: null, ...more }; for (const id of HEROES) views[id].update(d[id]); shared.update(d); };
-    const boss = { boss: { name: CONFIG.bosses.yeti, hp: .6 } }; ui.classList.add('rehearsal');
+  // so everything a flight can show is shown once under the loading screen, which lets through one part in 250: too little to see, but enough for Chrome to draw it all.
+  // Every scene has a second half, for what only shows up when something changes: a lost heart, a hit boss, the end of a combo.
+  async function rehearse(limit) {                    // it ends early once limit.over is set
+    // One picture later. Where the browser draws none, for example in a tab behind another, it goes on without.
+    const frame = () => new Promise(done => { requestAnimationFrame(done); setTimeout(() => setTimeout(done, 100), 900); });
+    const hold = async ms => { const from = performance.now(); for (let n = 0; !limit.over && !document.hidden && (n < 2 || performance.now() - from < ms); n++) await frame(); };
+    const hero = (x, more) => ({ hp: 4, maxHp: 5, lives: 3, special: 1, pup: 1, human: true, device: 'keys-left', screen: { x, y: .5, visible: true }, ...more });
+    const hud = (yuki, preston, more) => { views.yuki.update(hero(.3, yuki)); views.preston.update(hero(.7, { special: .5, pup: .5, device: 'xbox', ...preston })); shared.update({ score: 90210, stars: 7, combo: 0, progress: .4, mission: 'night', boss: null, ...more }); };
+    const boss = hp => ({ boss: { name: CONFIG.bosses.yeti, hp } }), extra = ['results', 'paused'].map(name => getPage(name));
     const scenes = [
-      ['coop', () => { hud(); for (const id of HEROES) { views[id].hint('blast'); announce('Checkpoint!', { who: id }); } radio('octopus_king', 'Ha ha ha!'); }],
-      ['coop', () => { hud(boss); for (const id of HEROES) views[id].hint('special'); announce('DODGE!', { kind: 'warn' }); radio('yuki', 'Hi-ya!', { yell: true }); HEROES.forEach(hurt); }],
-      ['coop', () => { hud(boss); announce(CONFIG.bosses.yeti + '!', { kind: 'boss' }); }],
-      ['coop', () => { hud(boss); announce('Blaster Corn!', { kind: 'special', who: 'yuki' }); announce('Dragon Fireball!', { kind: 'special', who: 'preston' }); }],
-      ['coop', () => { hud(boss); announce(CONFIG.title, { kind: 'special' }); }],
-      ['solo', () => { hud(); announce('Night flight', { kind: 'level' }); radio('corgi_red', 'Woof!'); }],
-      ['solo', () => { hud(boss); announce('DODGE!', { kind: 'warn' }); hurt('yuki'); }],
+      ['coop', () => { hud({ special: .5 }, {}, { combo: 3 }); for (const id of HEROES) { views[id].hint('blast'); announce(`Go ${pupOf(id).name}!`, { who: id }); } radio('octopus_king', 'Ha ha ha!'); },
+        () => { hud({ hp: 3 }, { hp: 1 }, { stars: 8 }); HEROES.forEach(hurt); }, 400],
+      ['coop', () => { hud({ hp: 3 }, { hp: 1 }, boss(.9)); for (const id of HEROES) views[id].hint('special'); announce('DODGE!', { kind: 'warn' }); radio('yuki', 'Hi-ya!', { yell: true }); },
+        () => { hud({ hp: 2, special: 0 }, { hp: 0, bubble: true }, boss(.6)); hurt('yuki'); announce('Checkpoint!', { who: 'preston' }); }, 230],
+      ['coop', () => { hud({}, {}, boss(.6)); announce(CONFIG.bosses.yeti + '!', { kind: 'boss' }); }, () => { hud({}, { out: true }, boss(.3)); announce('Now he is angry!', { kind: 'warn' }); }, 230],      // after 230 ms the banner is gone, which small messages wait for
+      ['coop', () => { hud({}, {}, boss(.3)); announce('Blaster Corn!', { kind: 'special', who: 'yuki' }); announce('Dragon Fireball!', { kind: 'special', who: 'preston' }); }],
+      ['coop', () => { hud({}, {}, boss(.3)); announce(CONFIG.title, { kind: 'special' }); radio('preston', "Let's go!"); }],
+      ['solo', () => { hud({ hp: 3 }); announce('Night flight', { kind: 'level' }); radio('corgi_red', 'Woof!'); }, () => { hud({ hp: 2 }); hurt('yuki'); }],
+      ['solo', () => { hud({}, {}, boss(.9)); announce('DODGE!', { kind: 'warn' }); }, () => { hud({}, {}, boss(.6)); }],
+      ['solo', () => { extra[0].set({ rank: 3, stars: 7, robots: 7, score: 90210, time: 90, next: 'ice' }); extra[0].el.classList.add('active'); }],
+      ['solo', () => { extra[0].el.classList.remove('active'); extra[1].el.classList.add('active'); }],
     ];
-    try { for (const [how, show] of scenes) { layout(how); show(); await frames(8); } }
-    finally { const fresh = { hp: 5, special: 0, pup: 0, device: 'keys-left', bubble: false }; hud({ yuki: hero(.3, fresh), preston: hero(.7, fresh), score: 0, stars: 0, combo: 0, progress: 0 }); layout('solo', 'yuki'); ui.classList.remove('rehearsal'); }
+    ui.classList.add('rehearsal'); for (const { el } of extra) { el.classList.add('faint'); el.inert = true; screensEl.append(el); }
+    try {
+      for (const [how, first, then, long = 100] of scenes) {
+        if (limit.over) break;
+        layout(how); first(); await Promise.race([Promise.all([...hudEl.querySelectorAll('img')].map(i => i.decode().catch(() => {}))), hold(1500)]); await hold(long); then?.(); await hold(then ? 450 : 100);      // long enough for what moves to come to rest, because Chrome paints that differently again
+      }
+    } finally {
+      const fresh = { hp: 5, special: 0, pup: 0, device: 'keys-left' }; hud(fresh, fresh, { score: 0, stars: 0, progress: 0 }); layout('solo', 'yuki'); ui.classList.remove('rehearsal'); for (const { el } of extra) { el.classList.remove('active', 'faint'); el.remove(); }
+    }
   }
 
   // ---- what the game calls
@@ -915,6 +929,6 @@ function loadStyles(ui) {
   ui.style.visibility = 'hidden';                      // no flash of unstyled text
   return new Promise(done => {
     const show = () => { ui.style.visibility = ''; done(); };
-    document.head.append(h('link', { rel: 'stylesheet', href: packed ?? new URL('./ui.css?v=3943860e', import.meta.url).href, onload: show, onerror: show })); setTimeout(show, 10000);
+    document.head.append(h('link', { rel: 'stylesheet', href: packed ?? new URL('./ui.css?v=4ce25411', import.meta.url).href, onload: show, onerror: show })); setTimeout(show, 10000);
   });
 }
