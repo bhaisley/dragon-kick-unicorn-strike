@@ -147,8 +147,8 @@ export function dressMount(hero, gltf, { hide, own, size = 1, rider = [0, 0, 0],
     if (special) at('special', release ? out < .22 ? lerp(wind[0], wind[1], ease.outCubic(out / .22)) : lerp(wind[1], wind[2], .5 - .5 * Math.cos((out - .22) * 4)) : Math.min(1, s.special * 1.2) * wind[0] + Math.sin(t * 38) * .008);
     clean.back(); mixer.update(0); clean.keep();
     l.vx = damp(l.vx, s.vx ?? 0, 7, dt); l.lag = damp(l.lag, l.vx, 5, dt); l.vy = damp(l.vy, s.vy ?? 0, 7, dt); l.lobby = damp(l.lobby, lobby ? 1 : 0, 5, dt); l.calm = damp(l.calm, s.bubble ? 1 : 0, 4, dt);
-    // While the riders stand on the saddle, the mount turns its side to the camera and lowers its head
-    l.bow = damp(l.bow, s.podium ? 1 : 0, 5, dt); tilt.rotation.y -= side * l.bow * .4; const look = l.lobby * (.36 + Math.sin(t * .5) * .16) - l.vx * .2; holder.updateWorldMatrix(true, true); for (const b of necks) turn(b, l.vy * .08 - l.calm * .16 - l.bow * .5 / necks.length, look * 2 / necks.length, 0); turn(head, l.vy * .1 - l.calm * .1 + l.bow * .3, look * .5, -l.vx * .1);
+    // While the riders stand on the saddle, the mount turns its side to the camera and lowers its head, looking at the player
+    l.bow = damp(l.bow, s.podium ? 1 : 0, 5, dt); tilt.rotation.y -= side * l.bow * .4; const look = side * l.lobby * (.36 + Math.sin(t * .5) * .16) - l.vx * .2; holder.updateWorldMatrix(true, true); for (const b of necks) turn(b, l.vy * .08 - l.calm * .16 - l.bow * .5 / necks.length, look * 2 / necks.length, 0); turn(head, l.vy * .1 - l.calm * .1 + l.bow * .3, look * .5, -l.vx * .1);
     tails.forEach((b, i) => turn(b, 0, l.lag * .16 + Math.sin(t * 2.2 - i * .8) * .05, 0));
     l.glow = damp(l.glow, release ? 5 : special ? 1 + 3 * s.special : (s.night ?? 0) * .25, 8, dt); for (const m of mats) { m.userData.flash.value = hurt; m.userData.light.value = l.glow; }
   }
