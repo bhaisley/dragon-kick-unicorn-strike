@@ -412,7 +412,7 @@ function instance(proto, muzzle, haloSize, size = 1) {
   const hull = mesh(proto.hull, M.hull); hull.castShadow = hull.receiveShadow = true; if (proto.air) mesh(proto.air, M.air).renderOrder = 2;
   let halo = null;
   if (muzzle) {
-    halo = new THREE.Mesh(QUAD, M.halo); halo.userData.fx = fx; halo.userData.size = haloSize; halo.frustumCulled = false; halo.visible = false; halo.renderOrder = 3; muzzle(b).add(halo);
+    halo = warning(fx, haloSize); muzzle(b).add(halo);
   }
   model.scale.setScalar(size); group.add(model); return { group, fx, b, halo };
 }
@@ -982,6 +982,8 @@ function buildChute(c) {
 }
 
 // ---------- public ----------
+// The glow in front of a weapon that is about to fire. fx.y is how close the shot is, 0..1.
+export function warning(fx, size) { const o = new THREE.Mesh(QUAD, materials().halo); o.userData.fx = fx; o.userData.size = size; o.frustumCulled = false; o.visible = false; o.renderOrder = 3; return o; }
 const protos = {};
 export const ENEMY_TYPES = Object.keys(TYPES);
 

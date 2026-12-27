@@ -1,8 +1,10 @@
-// All small enemies. ?type=drone|...|alien  &view=front|back|side|top|low|face|states  &charge= &hp= &hurt= &vx= &tumble
+// All small enemies. ?type=drone|...|watcher|alien  &view=front|back|side|top|low|face|states  &charge= &hp= &hurt= &vx= &tumble
 // Without a type: the whole line-up, or &view=game for what the player sees at playing distance.
-import { createEnemy, createAlien, ENEMY_TYPES } from '../src/enemies/robots.js';
+import { createAlien, ENEMY_TYPES } from '../src/enemies/robots.js';
+import { addRobot, createRobot as createEnemy } from '../src/enemies/models.js';
 export default async stage => {
   const { scene, params, THREE } = stage, type = params.get('type'), view = params.get('view') ?? 'front', list = [], t0 = performance.now(), BASE = { charge: 0, hurt: 0, hp: 1, tumble: false, vx: 0, vy: 0 };
+  addRobot('watcher', await new THREE.GLTFLoader().setMeshoptDecoder(THREE.MeshoptDecoder).loadAsync('../assets/models/watcher.glb'));
   const put = (kind, x, y, z, s = {}, ry = 0) => { const e = kind.startsWith('alien') ? createAlien(kind.slice(6) || undefined) : createEnemy(kind); e.group.position.set(x, y, z); e.group.rotation.y = ry; scene.add(e.group); list.push([e, { ...BASE, ...s }]); return e; };
   const num = (k, d) => +(params.get(k) ?? d);
   const state = { charge: num('charge', 0), hp: num('hp', 1), hurt: num('hurt', 0), tumble: params.has('tumble'), vx: num('vx', 0), vy: num('vy', 0) };

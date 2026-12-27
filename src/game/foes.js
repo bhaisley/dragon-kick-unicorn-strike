@@ -1,13 +1,15 @@
 // The small enemies: how they fly, when they shoot, how they fall.
 import * as THREE from '../../vendor/three.js';
 import { clamp, lerp, ease, damp, smooth, TAU } from '../lib/util.js';
-import { createEnemy, createAlien } from '../enemies/robots.js';
+import { createAlien } from '../enemies/robots.js';
+import { createRobot } from '../enemies/models.js';
 import { sleeper } from '../lib/sleeper.js';
 
 const V = THREE.Vector3, _a = new V(), _b = new V(), _p = new V();
 //            hearts, body radius, points, first shot, time between shots, shots at once
 const KIND = {
   drone:   { hp: 3,  pts: 100, wait: 1.1, every: 2.6, burst: 1 },
+  watcher: { hp: 4,  pts: 130, wait: 1, every: 2.3, burst: 2, spread: .07 },
   bird:    { hp: 3,  pts: 120, wait: .8, every: 2, burst: 1 },
   spinner: { hp: 4,  pts: 150, wait: 99,  every: 99,  burst: 0 },
   jelly:   { hp: 8,  pts: 200, wait: 1.4, every: 3, burst: 3, spread: .16 },
@@ -49,7 +51,7 @@ export class Foes {
   constructor(game) { this.game = game; this.list = []; this.pool = {}; this.aliens = Array.from({ length: 4 }, () => { const a = createAlien(); sleeper(a.group).visible = false; game.rig.add(a.group); return { a, t: 0, on: false, pos: a.group.position, vel: new V() }; }); this.k = 0; }
   // Build a few of each kind up front so nothing hitches mid-battle.
   warm(counts) { for (const [t, n] of Object.entries(counts)) { const l = this.pool[t] ??= []; while (l.length < n) l.push(this.make(t)); } }
-  make(type) { const m = createEnemy(type); sleeper(m.group).visible = false; m.group.rotation.order = 'YXZ'; this.game.rig.add(m.group); return m; }
+  make(type) { const m = createRobot(type); sleeper(m.group).visible = false; m.group.rotation.order = 'YXZ'; this.game.rig.add(m.group); return m; }
   count() { let n = 0; for (const f of this.list) if (!f.dead) n++; return n; }
   spawn(type, path, o = {}) {
     const g = this.game, m = (this.pool[type] ??= []).pop() ?? this.make(type), k = KIND[type], d = g.diff;

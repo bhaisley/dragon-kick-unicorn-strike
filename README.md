@@ -28,12 +28,20 @@ The Octopus King has sent his robots into the canyons. Climb into the saddle, bl
 - **Dragon Kick Unicorn Strike** happens when both heroes use their specials at almost the same moment.
 - **Battle corgis** jump off with their rocket packs, fly in low and trip the robots.
 
-## Two flights
+## Four flights
 
-| Day | Night |
+| Day Adventure | Night Adventure |
 | --- | --- |
 | ![Flying through a red canyon with waterfalls by day](docs/media/canyon-day.webp) | ![The Robo Serpent coiling through the clouds at night](docs/media/robo-serpent-night.webp) |
 | Cherry trees, a red canyon full of waterfalls and a sea of clouds, from sunrise to sunset. The **Mega Mech** waits at the end. | Lanterns, glowing crystals and northern lights. First comes the **Robo Serpent**, then the Mega Mech is back. |
+
+| Ice Adventure | Space Adventure |
+| --- | --- |
+| ![The Mega Yeti throwing fiery boulders in a frozen canyon](docs/media/mega-yeti-ice.webp) | ![The Octopus King's Mothership over a green slime river](docs/media/mothership-space.webp) |
+| Frozen cliffs, snowy trees and falling snow. The **Robo Penguin** slides at you on his belly, and the **Mega Yeti** has fists the size of a house. | Purple rock, giant mushrooms and a river of slime under a ringed planet. Get past the **Rocket Shark**, then face the Octopus King in his own **Mothership**. |
+
+| ![The Robo Penguin opening his missile racks](docs/media/robo-penguin-ice.webp) | ![The Rocket Shark spitting fireballs](docs/media/rocket-shark-space.webp) |
+| --- | --- |
 
 Each stretch ends in a checkpoint. Every 80 stars earn an extra life. If you run out of lives, you have three continues, and each one costs half your score. Finish with an orange, purple or **black belt**, depending on how often you got hit.
 
@@ -72,7 +80,7 @@ The pictures on this page are straight from the game. It runs on three.js with W
 
 - **Light:** photographed skies light every object, together with soft sun shadows, ambient occlusion, reflections, drifting fog, film-like tone mapping and bloom.
 - **Motion:** temporal anti-aliasing and motion blur from the real speed of every object.
-- **World:** the canyons, clouds, trees and castles are built by code while you fly. So are the robots and both bosses.
+- **World:** the canyons, clouds, trees and castles are built by code while you fly. So are most of the robots and all six bosses.
 - **Sound:** a hip-hop and K-pop soundtrack made for the game, and the kids' own voices.
 
 <details>
