@@ -64,6 +64,23 @@
    "lufs": -16.3,
    "words": true,
    "root": 11
+  },
+  "spaceBattle": {
+   "file": "spaceBattle.mp3?v=30d466cd",
+   "bpm": 138.56,
+   "loopStart": 6.9351,
+   "loopEnd": 48.5229,
+   "lufs": -16.2,
+   "root": 1
+  },
+  "finalBoss": {
+   "file": "finalBoss.mp3?v=7e1f7b6d",
+   "bpm": 140.0,
+   "loopStart": 3.0,
+   "loopEnd": 80.1429,
+   "lufs": -16.3,
+   "root": 7,
+   "words": true
   }
  },
  "sfx": {
@@ -106,6 +123,72 @@
   "win_preston": "voice/win_preston.mp3?v=12150953",
   "win_yuki": "voice/win_yuki.mp3?v=4b286653",
   "woohoo_preston": "voice/woohoo_preston.mp3?v=55aa4fca",
-  "woohoo_yuki": "voice/woohoo_yuki.mp3?v=14d1d3cb"
+  "woohoo_yuki": "voice/woohoo_yuki.mp3?v=14d1d3cb",
+  "bad_shuki": {
+   "file": "voice/bad_shuki.mp3?v=dd8f06d4",
+   "words": "Bark bark, bad robot!"
+  },
+  "bad_taco": {
+   "file": "voice/bad_taco.mp3?v=3cc17696",
+   "words": "I'm gonna bite his butt!"
+  },
+  "behind_shuki": {
+   "file": "voice/behind_shuki.mp3?v=531c9625",
+   "words": "Watch out! Behind you!"
+  },
+  "big_taco": {
+   "file": "voice/big_taco.mp3?v=4472049e",
+   "words": "Uh oh, big robot!"
+  },
+  "jet_shuki": {
+   "file": "voice/jet_shuki.mp3?v=0eca3bba",
+   "words": "Jetpack, go!"
+  },
+  "jet_taco": {
+   "file": "voice/jet_taco.mp3?v=dfb8cdf2",
+   "words": "Wheeee!"
+  },
+  "king_attack": {
+   "file": "voice/king_attack.mp3?v=dff178a9",
+   "words": "You'll never catch me!"
+  },
+  "king_lost": {
+   "file": "voice/king_lost.mp3?v=99c7ee1c",
+   "words": "Nooo! My beautiful robot!"
+  },
+  "pick_taco": {
+   "file": "voice/pick_taco.mp3?v=70815bd8",
+   "words": "Did somebody say snacks?"
+  },
+  "praise_shuki": {
+   "file": "voice/praise_shuki.mp3?v=e5f7597b",
+   "words": "Who's a good girl? Yuki is!"
+  },
+  "ready_shuki": {
+   "file": "voice/ready_shuki.mp3?v=71df12c7",
+   "words": "Shuki, ready for takeoff!"
+  },
+  "ready_taco": {
+   "file": "voice/ready_taco.mp3?v=ce425135",
+   "words": "Taco time!"
+  },
+  "save_shuki": {
+   "file": "voice/save_shuki.mp3?v=94cd7b43",
+   "words": "I've got you, Yuki!"
+  },
+  "save_taco": {
+   "file": "voice/save_taco.mp3?v=fd530ebe",
+   "words": "Hang on, Preston!"
+  },
+  "won_shuki": {
+   "file": "voice/won_shuki.mp3?v=702e529a",
+   "words": "We did it! Belly rubs, please!"
+  },
+  "won_taco": {
+   "file": "voice/won_taco.mp3?v=4c4b2433",
+   "words": "We won! Treats for everybody!"
+  },
+  "yap_shuki": "voice/yap_shuki.mp3?v=54f0dbe7",
+  "yap_taco": "voice/yap_taco.mp3?v=49923c6c"
  }
 }

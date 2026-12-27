@@ -3,6 +3,7 @@
 import * as THREE from '../../vendor/three.js';
 import { clamp, lerp, damp, ease, smooth, noise3 } from '../lib/util.js';
 import { Hero, BOUNDS } from './hero.js';
+import { Talk } from './talk.js';
 import { Foes } from './foes.js';
 import { Boss, BOSSES } from './boss.js';
 import { MISSIONS } from './level.js';
@@ -23,7 +24,7 @@ export class Game {
     this.time = 0; this.s = 0; this.speed = 10; this.boost = 0; this.playing = false; this.paused = false; this.screen = 'lobby'; this.mode = 'solo'; this.lead = 'yuki'; this.diff = LEVELS.normal; this.specialCall = 0;
     this.beam = fx.rainbowBeam(); this.fireball = fx.fireball(); this.laser = fx.enemyLaser(); this.shots = []; this.picks = []; this.pickPool = {}; this.pickups = createPickups(); this.trauma = 0; this.rumbleSoft = 0; this.slowT = 0; this.slowTo = 1; this.flashV = 0; this.frame = { pos: new V(), quat: new THREE.Quaternion() };
     this.heroes = { yuki: new Hero(this, 'yuki', models.yuki, models.pupBlue), preston: new Hero(this, 'preston', models.preston, models.pupRed) }; this.both = [this.heroes.yuki, this.heroes.preston];
-    this.foes = new Foes(this); this.bosses = Object.fromEntries(BOSSES.map(kind => [kind, new Boss(this, kind)])); this.boss = null; this.cams = [0, 1].map(() => ({ pos: new V(0, 2, 13), look: new V(0, 0, -30), fov: 60, roll: 0 })); this.camT = 0;
+    this.foes = new Foes(this); this.talk = new Talk(this); this.bosses = Object.fromEntries(BOSSES.map(kind => [kind, new Boss(this, kind)])); this.boss = null; this.cams = [0, 1].map(() => ({ pos: new V(0, 2, 13), look: new V(0, 0, -30), fov: 60, roll: 0 })); this.camT = 0;
     this.hud = { yuki: { screen: { x: .5, y: .5, visible: true } }, preston: { screen: { x: .5, y: .5, visible: true } }, boss: null }; this.lobby();
   }
   // --- modes ---------------------------------------------------------------------------------------------------------------
@@ -38,7 +39,7 @@ export class Game {
     this.clearAll(); this.screen = 'lobby'; this.playing = false; this.input.playing = false; this.both.forEach(h => { h.reset(3); h.pos.x = -h.home.x * .85; h.safe = 0; h.st.mode = 'lobby'; h.st.cheer = false; h.trail.setActive(false); }); this.engine.setSplit(false); this.audio.music('menu'); this.script = null; this.camT = 0;
   }
   start({ mode, hero, mission, level }, from = null) {
-    this.clearAll(); this.mode = mode; this.lead = hero ?? 'yuki'; this.mission = mission; this.level = level; this.diff = LEVELS[level]; const M = this.map = MISSIONS[mission]; this.audio.bring?.(M.songs);
+    this.clearAll(); this.mode = mode; this.lead = hero ?? 'yuki'; this.mission = mission; this.level = level; this.diff = LEVELS[level]; const M = this.map = MISSIONS[mission]; this.audio.bring?.(M.songs); this.talk.reset();
     if (from == null) { this.score = 0; this.stars = 0; this.kills = 0; this.playT = 0; this.continues = 3; this.falls = 0; this.hurts = 0; this.nextLife = STAR_LIFE; from = 0; this.s = 0; this.rail.reset(M.seed); this.world.setMission(mission, M.seed, M.land, M.sky[0][0]); }
     this.combo = 0; this.comboT = 0; this.section = from; this.both.forEach(h => { h.reset(this.diff.lives); h.st.mode = 'fly'; h.st.cheer = false; h.pos.x = h.home.x; if (this.mode === 'solo' && h.human) h.pos.x = 0; h.special = from ? .5 : .25; });
     this.engine.setSplit(mode === 'coop'); this.ui.layout(mode, this.lead); this.ui.show('none'); this.screen = 'play'; this.playing = true; this.input.playing = true; this.camT = 0; this.tod = M.sky[from][0]; this.world.setTime(this.tod); this.begin(from); this.ended = false; this.bossGone = false;
@@ -60,7 +61,7 @@ export class Game {
 
   // A spoken line: a recording from assets/audio/manifest.json ("voice") if there is one, otherwise the computer voice says the text
   // Radio call with a face. Talk that only adds colour waits its turn, so the screen never fills with it.
-  radio(who, text, { clip = null, yell = false, time, force = false } = {}) { if (!force && this.time - (this.radioT ?? -9) < 6) return; this.radioT = this.time; this.ui.radio?.(who, text, { yell, time }); if (clip) this.line(clip, who, text); else if (who === 'octopus_king') this.audio.say(text, 'boss'); else if (who.startsWith('corgi')) { this.audio.play('bark', { variant: who === 'corgi_blue' ? 0 : 1 }); this.audio.say(text, 'pup'); } }
+  radio(who, text, { clip = null, yell = false, time, force = false } = {}) { if (!force && this.time - (this.radioT ?? -9) < 6) return; this.radioT = this.time; this.ui.radio?.(who, text, { yell, time }); if (clip) this.line(clip, who, text); }
   // Who speaks: the player in solo, either hero with two players
   talker() { return this.mode === 'coop' ? (Math.random() < .5 ? 'yuki' : 'preston') : this.lead; }
   line(name, who, text) { if (!this.audio.clip?.(who ? `${name}_${who}` : name) && text) this.audio.say(text, who); }
@@ -72,7 +73,7 @@ export class Game {
     this.time += dt; if (this.screen === 'play') this.playT += dt; if (this.lessonT > 0 && (this.lessonT -= dt) <= 0) this.both.forEach(h => h.lesson && this.learned(h));
     const fast = this.screen === 'lobby' ? 9 : this.screen === 'play' ? (this.boss ? 20 : SPEED) + this.boost * 16 : 4; this.speed = damp(this.speed, fast, 1.4, real); this.s += this.speed * dt; this.boost = damp(this.boost, this.boostTo ?? 0, 2, dt);
     this.rail.frame(this.s, this.frame, .55); this.rig.position.copy(this.frame.pos); this.rig.quaternion.copy(this.frame.quat); this.rig.updateMatrixWorld();
-    if (this.screen === 'play') this.runScript(dt);
+    if (this.screen === 'play') this.runScript(dt); this.talk.update();
     for (const h of this.both) h.update(dt, this.screen !== 'play' ? IDLE : h.human ? this.input.read(h.id, this.mode) : h.think(dt)); this.specialCall = Math.max(0, this.specialCall - dt); this.teamMove(dt);
     this.foes.update(dt); this.boss?.update(dt); this.moveShots(dt); this.movePicks(dt); if (this.combo && (this.comboT -= dt) <= 0) this.combo = 0;
     if (this.screen === 'win' && (this.partyT -= dt) < 0) { this.partyT = .75; const h = this.both[Math.random() < .5 ? 0 : 1]; this.fx.burst('confetti', _a.copy(h.pos).setY(h.pos.y + 1.6), { count: 26, speed: 9 }); this.fx.burst('star', _a, { count: 8, speed: 7, color: h.color }); this.fx.explode(_a.set((Math.random() - .5) * 34, 5 + Math.random() * 9, 24 + Math.random() * 14), 4 + Math.random() * 2, 'rainbow'); this.audio.play('explode', { vol: .35, pitch: 1.3 }); }
@@ -85,11 +86,11 @@ export class Game {
     const r = this.script.next(); if (!r.done) { this.wait = r.value; this.clearT = 15; return; }
     if (this.section + 1 < this.map.sections.length) { this.begin(this.section + 1); this.audio.play('levelUp'); this.ui.announce('Checkpoint!', { kind: 'good' }); this.both.forEach(h => { if (h.out) h.revive(1); else h.heal(this.level === 'easy' ? 5 : this.level === 'normal' ? 2 : 1); }); } else this.win();
   }
-  startBoss(kind, hp, o) { const b = this.boss = this.bosses[kind]; this.bossGone = false; b.start(hp, o); this.ui.announce(b.name + '!', { kind: 'boss' }); this.radio(this.talker(), 'Watch out!', { clip: 'watch', yell: true, force: true }); this.audio.music(o?.song || 'boss'); this.markBoss = this.time; }
-  bossReady() { this.ui.announce('FIGHT!', { kind: 'warn' }); this.radio('octopus_king', this.boss?.K.ready ?? '', { force: true, time: 3200 }); }
-  bossDown(b) { for (const h of this.both) h.safe = Math.max(h.safe, 9); this.audio.play('bossRoar', { pitch: .8 }); this.clearShots(_a.set(0, 0, -20), 200, null); this.score += Math.round(10000 * this.diff.score); this.ui.announce(b.name + ' defeated!', { kind: 'good' }); }
-  win() { this.ended = true; this.playing = false; this.input.playing = false; this.screen = 'win'; this.camT = .1; this.partyT = .4; this.engine.setSplit(false); this.ui.show('win'); this.boss = null; this.both.forEach(h => { h.st.cheer = true; h.trail.setActive(false); h.safe = 99; if (h.out) h.revive(1); }); this.audio.music('victory'); this.line('win', this.talker(), 'We did it!'); const n = this.hurts / (this.mode === 'coop' ? 2 : 1) / ({ normal: 1.3, hard: 2 }[this.level] ?? 1) / ((this.map.sections.length - 1) / 2), rank = !this.falls && n <= 5 ? 3 : this.falls <= 1 && n <= 14 ? 2 : 1; this.result = { mission: this.mission, stars: this.stars, score: this.score, robots: this.kills, time: this.playT, rank, next: FLIGHTS[FLIGHTS.indexOf(this.mission) + 1] ?? null }; this.resultT = 4; for (const h of this.both) this.fx.burst('confetti', h.pos, { count: 60, speed: 12 }); }
-  heroOut(h) { this.falls++; if (this.both.some(o => o.human && !o.out)) { this.ui.announce(h.cfg.name + ' needs a life!', { kind: 'warn' }); return; } this.ended = true; this.playing = false; this.input.playing = false; this.screen = 'over'; this.fx.target(null, '#fff', 0); this.fx.target(null, '#fff', 1); this.slow(.3, 1.5); this.audio.music(null); this.audio.stinger('gameover'); this.overT = 1.8; }
+  startBoss(kind, hp, o) { const b = this.boss = this.bosses[kind]; this.bossGone = false; b.start(hp, o); this.ui.announce(b.name + '!', { kind: 'boss' }); this.radio(this.talker(), 'Watch out!', { clip: 'watch', yell: true, force: true }); this.audio.music(o?.song || 'boss'); this.talk.cry(kind, 'intro', .6); this.talk.sound('growl', 'yuki', 1.5); this.talk.pup('big', { hero: 'preston', wait: 1.8 }); this.markBoss = this.time; }
+  bossReady() { this.ui.announce('FIGHT!', { kind: 'warn' }); this.talk.king(['ready_' + this.boss?.kind, 'ready', 'intro'], this.boss?.K.ready ?? ''); }
+  bossDown(b) { for (const h of this.both) h.safe = Math.max(h.safe, 9); this.audio.play('bossRoar', { pitch: .8 }); this.clearShots(_a.set(0, 0, -20), 200, null); this.score += Math.round(10000 * this.diff.score); this.ui.announce(b.name + ' defeated!', { kind: 'good' }); this.talk.sound('howl', null, 2.5); }
+  win() { this.ended = true; this.playing = false; this.input.playing = false; this.screen = 'win'; this.camT = .1; this.partyT = .4; this.engine.setSplit(false); this.ui.show('win'); this.boss = null; this.both.forEach(h => { h.st.cheer = true; h.trail.setActive(false); h.safe = 99; if (h.out) h.revive(1); }); this.audio.music('victory'); this.line('win', this.talker(), 'We did it!'); this.talk.pup('won', { hero: 'yuki', wait: 2.4, force: true }); this.talk.pup('won', { hero: 'preston', wait: 5.4, force: true }); const n = this.hurts / (this.mode === 'coop' ? 2 : 1) / ({ normal: 1.3, hard: 2 }[this.level] ?? 1) / ((this.map.sections.length - 1) / 2), rank = !this.falls && n <= 5 ? 3 : this.falls <= 1 && n <= 14 ? 2 : 1; this.result = { mission: this.mission, stars: this.stars, score: this.score, robots: this.kills, time: this.playT, rank, next: FLIGHTS[FLIGHTS.indexOf(this.mission) + 1] ?? null }; this.resultT = 4; for (const h of this.both) this.fx.burst('confetti', h.pos, { count: 60, speed: 12 }); }
+  heroOut(h) { this.falls++; if (this.both.some(o => o.human && !o.out)) { this.ui.announce(h.cfg.name + ' needs a life!', { kind: 'warn' }); return; } this.ended = true; this.playing = false; this.input.playing = false; this.screen = 'over'; this.fx.target(null, '#fff', 0); this.fx.target(null, '#fff', 1); this.slow(.3, 1.5); this.audio.music(null); this.audio.stinger('gameover'); this.overT = 1.8; this.talk.reset(); this.talk.sound('whimper', h.id, .3); this.talk.laugh(1.2); }
   resume() { if (this.level !== 'easy') { if (this.continues > 0) this.continues--; else return false; } this.score = Math.floor(this.score / 2); const keep = [this.mode, this.lead, this.mission, this.level]; this.start({ mode: keep[0], hero: keep[1], mission: keep[2], level: keep[3] }, this.section); return true; }
 
   // --- shots -------------------------------------------------------------------------------------------------------------------
@@ -143,7 +144,7 @@ export class Game {
 
   // --- score --------------------------------------------------------------------------------------------------------------------
   hitFx(f, by, how, boss) { if (how === 'shot' && this.time - (this.lastHit ?? 0) > .05) { this.lastHit = this.time; this.audio.play('hit', { vol: .32 }); } by?.gain(how === 'shot' ? .0028 : .0006); }
-  scored(f, by) { this.kills++; this.combo++; this.comboT = 3.2; const mult = Math.min(5, 1 + Math.floor(this.combo / 6)); this.score += Math.round(f.k.pts * mult * this.diff.score); by?.gain(.026); if (this.combo % 10 === 0) { this.ui.announce(this.combo + ' combo!', { kind: 'good' }); this.audio.play('levelUp', { vol: .6 }); if (this.combo % 20 === 0) this.line('woohoo', by?.human ? by.id : this.talker()); } const n = f.type === 'mech' ? 6 : Math.random() < .5 ? 1 : 0; for (let i = 0; i < n; i++) this.pick(i === 5 ? 'heart' : 'star', f.pos.x + (Math.random() - .5) * n * 1.4, f.pos.y + (Math.random() - .5) * n, f.pos.z, true); }
+  scored(f, by) { this.kills++; this.combo++; this.comboT = 3.2; const mult = Math.min(5, 1 + Math.floor(this.combo / 6)); this.score += Math.round(f.k.pts * mult * this.diff.score); by?.gain(.026); if (this.combo % 10 === 0) { this.ui.announce(this.combo + ' combo!', { kind: 'good' }); this.audio.play('levelUp', { vol: .6 }); const id = by?.human ? by.id : this.talker(); if (this.combo % 20 === 0) this.line('woohoo', id); else this.talk.pup('praise', { hero: id, wait: .5 }); } const n = f.type === 'mech' ? 6 : Math.random() < .5 ? 1 : 0; for (let i = 0; i < n; i++) this.pick(i === 5 ? 'heart' : 'star', f.pos.x + (Math.random() - .5) * n * 1.4, f.pos.y + (Math.random() - .5) * n, f.pos.z, true); }
   bossScore(n) { this.score += Math.round(n * 12 * this.diff.score); }
 
   // --- pickups --------------------------------------------------------------------------------------------------------------------
@@ -170,7 +171,7 @@ export class Game {
   take(p, h) {
     if (p.dead) return; p.dead = true; if (!h.human) h = this.partner(h);
     if (p.kind === 'star') { this.stars++; this.score += 50; h.gain(.016); this.audio.play('star', { pitch: 1 + (this.stars % 8) * .07 }); this.fx.burst('star', p.pos, { count: 7, speed: 6 }); if (this.stars >= this.nextLife) { this.nextLife += STAR_LIFE; const t = this.both.find(o => o.human && o.out) ?? h; if (t.out) t.revive(1); else t.lives++; this.audio.play('levelUp'); this.ui.announce('Extra life!', { kind: 'good', who: t.id }); } }
-    else if (p.kind === 'heart') { const o = this.partner(h); if (o.human && o.out) o.revive(1); else h.heal(1); this.audio.play('heart'); } else if (p.kind === 'gem') { h.gain(.34); this.audio.play('gem'); this.fx.burst('plasma', p.pos, { count: 16, speed: 8, color: h.color }); }
+    else if (p.kind === 'heart') { const o = this.partner(h); if (o.human && o.out) o.revive(1); else h.heal(1); this.audio.play('heart'); this.talk.pup('pick', { wait: .5 }); } else if (p.kind === 'gem') { h.gain(.34); this.audio.play('gem'); this.fx.burst('plasma', p.pos, { count: 16, speed: 8, color: h.color }); }
   }
 
   // --- feel: shake, slow motion, flashes, cameras ------------------------------------------------------------------------------

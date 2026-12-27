@@ -31,7 +31,7 @@ const smallDevice = () => (navigator.deviceMemory || 8) <= 4 || (navigator.maxTo
 // The single-file build embeds its assets in __ASSETS.
 const asset = p => globalThis.__ASSETS ? globalThis.__ASSETS[p] : new URL('../../' + p, import.meta.url).href;
 
-export function createAudio({ context = null, manifest = 'assets/audio/manifest.json?v=0e4d99ad', workers } = {}) {
+export function createAudio({ context = null, manifest = 'assets/audio/manifest.json?v=10f37d6a', workers } = {}) {
   let ctx = null, out = null, muted = false, unlocked = false, key = 0, wanted = null, current = null, previous = null, spoken = 0, keep = 0, bestVoice = null;
   const volume = { ...DEFAULTS }, voices = [], last = {}, info = {}, resumeAt = {}, fileTakes = {}, duckState = { depth: 0, until: 0 }, ladder = { n: 0, t: -9 };
 
@@ -134,7 +134,7 @@ export function createAudio({ context = null, manifest = 'assets/audio/manifest.
     return bestVoice ??= speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)).sort((a, b) => score(a) - score(b))[0] ?? null;
   }
 
-  const clips = {}, said = {}, talking = {};
+  const clips = {}, words = {}, said = {}, talking = {}, KID = /^(yuki|preston|both)$/;
   const api = {
     onProgress: null,                      // called with 0..1 while sounds are being made
     get progress() { return studio.progress; },
@@ -202,13 +202,19 @@ export function createAudio({ context = null, manifest = 'assets/audio/manifest.
       };
     },
 
-    // The heroes' real voices: hiya, special, pup, hurt, help, win, start, watch and woohoo, each _yuki or _preston, and team.
+    has: name => !!clips[name],
+    words: name => words[name] ?? null,                                     // what a recording says, if the manifest tells
+    // Seconds until everybody has finished speaking, 0 when it is quiet.
+    get speaking() { let end = 0; for (const t of Object.values(talking)) if (!t.v.over) end = Math.max(end, t.end - ctx.currentTime); return Math.max(end, globalThis.speechSynthesis?.speaking ? .1 : 0); },
+
+    // The heroes' real voices: hiya, special, pup, hurt, help, win, start, watch and woohoo, each _yuki or _preston, and team. Those of the puppies and the villains are in game/talk.js.
     // Returns false when there is no recording, so that the caller can use something else. A hero says one thing at a time.
     clip(name, { vol = 1 } = {}) {
       const b = clips[name]; if (!b) return false; if (muted || !live() || volume.voice <= 0) return true;
-      const now = ctx.currentTime, who = /_(yuki|preston)$/.exec(name)?.[1] ?? 'both', shout = name.startsWith('hiya'), busy = talking[who];
+      const now = ctx.currentTime, who = /_(yuki|preston|shuki|taco)\d?$/.exec(name)?.[1] ?? /^(king|penguin|yeti|shark|mech|serpent|mothership)_/.exec(name)?.[1] ?? 'both', shout = name.startsWith('hiya'), busy = talking[who];
       if (now - (said[name] ?? -99) < (shout ? .5 : 4) || (shout && busy && now < busy.end)) return true;
       if (busy && !busy.v.over) release(busy.v, .06);
+      if (!shout && KID.test(who)) for (const [id, t] of Object.entries(talking)) if (!KID.test(id) && !t.v.over) t.v.gain.gain.setTargetAtTime(t.v.gain.gain.value * .35, now, .05);    // the kids are always the clearest
       said[name] = now; talking[who] = { end: now + b.duration, v: voice(b, { gain: vol * 1.1 * volume.voice, rate: 1 + (Math.random() - .5) * .05, verb: .06, name: 'clip', pri: 9, bus: out.master }) };
       dip((shout ? .15 : .38) + (current?.sung ? .15 : 0), b.duration); if (!shout && performance.now() > keep) { try { globalThis.speechSynthesis?.cancel(); } catch { } spoken = performance.now(); } return true;    // a karate shout never cuts a spoken line short
     },
@@ -260,7 +266,7 @@ export function createAudio({ context = null, manifest = 'assets/audio/manifest.
     }
     const pieces = [['music', SONGS], ['sting', STINGERS]].flatMap(([kind, all]) => Object.entries(files[kind] || {}).filter(([n]) => all[n]).map(([n, x]) => () => loadSong(kind, n, x, folder)));
     if (pieces.length) tasks.unshift(pieces.shift());
-    for (const [n, file] of Object.entries(files.voice || {})) tasks.push(() => load(folder + file, 0, b => { clips[n] = b; }));
+    for (const [n, file] of Object.entries(files.voice || {})) { if (file.words) words[n] = file.words; tasks.push(() => load(folder + (file.file ?? file), 0, b => { clips[n] = b; })); }
     tasks.push(...pieces); await Promise.all([0, 1, 2].map(async () => { while (tasks.length) await tasks.shift()(); }));
   }
   if (manifest) loadFiles().catch(() => { });

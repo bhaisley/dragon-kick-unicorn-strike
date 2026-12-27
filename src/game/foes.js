@@ -40,7 +40,7 @@ const PATH = {
   dive(t, f, o) {
     const u = ease.outCubic(clamp(t / 1.6)), x = f.x + (f.i - (f.n - 1) / 2) * f.gap, y = f.y + Math.sin(f.i * 2.1) * 2.2, go = 2 + f.i * .55;
     if (t < go) { o.set(x, y + Math.sin(t * 3 + f.i) * .5, lerp(-170, -46, u)); f.s.charge = smooth(go - .8, go, t); return true; }
-    if (!f.aim) { f.aim = f.game.prey(f).pos.clone(); f.from = o.set(x, y, -46).clone(); f.game.audio.play('jet', { vol: .5, pitch: 1.4 }); } const k = (t - go) / 1.5; o.lerpVectors(f.from, f.aim, Math.min(k * k * .4 + k * .6, 2)); o.z = f.from.z + (f.aim.z + 4 - f.from.z) * (k * k * .5 + k * .5); return o.z < 9;
+    if (!f.aim) { f.aim = f.game.prey(f).pos.clone(); f.from = o.set(x, y, -46).clone(); f.game.talk.pup('behind'); f.game.audio.play('jet', { vol: .5, pitch: 1.4 }); } const k = (t - go) / 1.5; o.lerpVectors(f.from, f.aim, Math.min(k * k * .4 + k * .6, 2)); o.z = f.from.z + (f.aim.z + 4 - f.from.z) * (k * k * .5 + k * .5); return o.z < 9;
   },
   // Mechs rocket down from above, then strafe.
   mech(t, f, o) { const u = ease.outBack(clamp(t / 1.7)), side = f.x || .01; o.set(side + Math.sin(t * .55 + f.i * 2) * 6.5, lerp(46, f.y + Math.sin(t * 1.3 + f.i) * 1.2, u), f.z + Math.sin(t * .4 + f.i) * 4); return leave(t, f, o); },
@@ -57,7 +57,7 @@ export class Foes {
     const g = this.game, m = (this.pool[type] ??= []).pop() ?? this.make(type), k = KIND[type], d = g.diff;
     const f = { game: g, type, m, k, r: m.radius, hp: Math.ceil(k.hp * d.hp * (o.tough ?? 1)), t: -(o.delay ?? 0), path: PATH[path], pos: m.group.position, vel: new V(), last: new V(), x: 0, y: 0, z: -34, gap: 4, side: 1, i: 0, n: 1, stay: 11, ...o,
       next: k.wait + Math.random() * 1.2, left: 0, s: { time: 0, charge: 0, hurt: 0, hp: 1, tumble: false, vx: 0, vy: 0, night: g.world.night }, dead: false, fall: 0, spin: 0, bank: 0, id: ++this.k, kickPos: null, aim: null };
-    f.max = f.hp; f.damage = (n, by, how) => this.damage(f, n, by, how); f.trip = by => this.trip(f, by); m.group.visible = false; m.group.scale.setScalar(o.scale ?? 1); f.r *= o.scale ?? 1; f.pos.set(0, 0, -400); this.list.push(f); return f;
+    f.max = f.hp; f.damage = (n, by, how) => this.damage(f, n, by, how); f.trip = by => this.trip(f, by); m.group.visible = false; m.group.scale.setScalar(o.scale ?? 1); f.r *= o.scale ?? 1; f.pos.set(0, 0, -400); this.list.push(f); if (type === 'mech' && !f.i) g.talk.pup('big', { wait: 1.8 + (o.delay ?? 0) }); return f;
   }
   group(type, n, path, o = {}) { const out = []; n += Math.round(n * this.game.diff.more); for (let i = 0; i < n; i++) out.push(this.spawn(type, path, { i, n, ...o, delay: (o.delay ?? 0) + (o.lag ?? .22) * i })); return out; }
 

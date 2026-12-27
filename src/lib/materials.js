@@ -54,7 +54,7 @@ export function detailMap(name) {
 }
 // A painted picture with a transparent background, assets/img/<name>.webp
 export function picture(name) {
-  if (maps[name]) return maps[name]; const t = maps[name] = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.image = document.createElement('canvas'); t.image.width = t.image.height = 4; t.needsUpdate = true;
+  if (maps[name]) return maps[name]; const t = maps[name] = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.image = document.createElement('canvas'); t.image.width = t.image.height = 4; t.image.getContext('2d'); t.needsUpdate = true;
   loading.push(new Promise(res => { const im = new Image(); im.onload = () => { t.dispose(); t.image = im; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; res(); }; im.onerror = res; im.src = assetURL(`assets/img/${name}.webp`); }));
   return t;
 }

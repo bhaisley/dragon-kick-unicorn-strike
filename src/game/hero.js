@@ -166,7 +166,7 @@ export class Hero {
   sendPup() {
     const g = this.game; if (this.pupCharge < 1 || this.run) return; this.pupCharge = 0; const o = this.pup.group; g.rig.attach(o);
     this.run = { stage: 'jump', t: 0, from: o.position.clone(), n: 0, max: 3, target: null, mid: new V(), to: new V(), done: new Set() }; g.audio.play('bark', { variant: this.id === 'yuki' ? 0 : 1 }); g.audio.play('jet');
-    if (this.human) { g.ui.hint(this.id, this.special >= 1 ? 'special' : null); g.ui.announce('Go ' + this.pupName + '!', { kind: 'good', who: this.id }); g.line('pup', this.id, 'Go ' + this.pupName + '!'); }
+    if (this.human) { g.ui.hint(this.id, this.special >= 1 ? 'special' : null); g.ui.announce('Go ' + this.pupName + '!', { kind: 'good', who: this.id }); g.line('pup', this.id, 'Go ' + this.pupName + '!'); this.sent = (this.sent ?? 0) + 1; if (this.sent % 2) g.talk.pup('jet', { hero: this.id, wait: .8 }); }
   }
   nextPrey() { const g = this.game, r = this.run; if (r.n >= r.max) return null; return g.pupTarget(this, this.pup.group.position, r.done) ?? g.pupFetch(this, this.pup.group.position, r.done); }
   updatePup(dt) {
@@ -177,10 +177,10 @@ export class Hero {
       const t = r.target; dur = t.fetch ? .3 : .55; if (t.dead) return go(); const u = clamp(r.t / dur), feet = _a.copy(t.pos); if (!t.fetch) feet.y -= (t.r ?? 1) * .9;
       r.mid.lerpVectors(r.from, feet, .6); if (!t.fetch) r.mid.y = Math.min(r.from.y, feet.y) - 4.5; const v = 1 - u; o.position.set(0, 0, 0).addScaledVector(r.from, v * v).addScaledVector(r.mid, 2 * v * u).addScaledVector(feet, u * u);
       p.mode = u > .55 && !t.fetch ? 'attack' : 'fly'; p.thrust = 1;
-      if (u >= 1) { r.n++; r.done.add(t); if (t.fetch) t.take(this); else { t.trip(this); g.audio.play('bark', { pitch: 1.1 + r.n * .08, variant: this.id === 'yuki' ? 0 : 1 }); g.fx.pop(_b.copy(t.pos).add(_a.set(0, 1.5, 0)), WOOFS[r.n % 4], WOOF_COLOR[this.id]); g.fx.shock(o.position, 3, '#ffffff'); g.shake(.2); this.gain(.03); } go(); }
+      if (u >= 1) { r.n++; r.done.add(t); if (t.fetch) t.take(this); else { t.trip(this); g.audio.play('bark', { pitch: 1.1 + r.n * .08, variant: this.id === 'yuki' ? 0 : 1 }); g.fx.pop(_b.copy(t.pos).add(_a.set(0, 1.5, 0)), WOOFS[r.n % 4], WOOF_COLOR[this.id]); g.fx.shock(o.position, 3, '#ffffff'); g.shake(.2); this.gain(.03); if (r.n === 1 && this.human && this.sent % 2 === 0) g.talk.pup('bad', { hero: this.id, wait: .1 }); } go(); }
     } else {
       const u = clamp(r.t / .75), e = ease.inOut(u); this.local(this.model.pupSeat, _a); o.position.lerpVectors(r.from, _a, e); o.position.y += Math.sin(u * Math.PI) * 2.2; p.mode = 'fly'; p.thrust = 1 - u * .8;
-      if (u >= 1) { this.run = null; this.takePupHome(); return; }
+      if (u >= 1) { this.run = null; this.takePupHome(); if (this.human) g.talk.sound('yap', this.id); return; }
     }
     last.sub(o.position).negate(); if (last.lengthSq() > 1e-6 && r.stage !== 'home') { _q.setFromUnitVectors(_b.set(0, 0, -1), last.normalize()); o.quaternion.slerp(_q, 1 - Math.exp(-14 * dt)); } else o.quaternion.slerp(_q.identity(), 1 - Math.exp(-8 * dt));
     this.jets.forEach(j => j.set(p.thrust));
@@ -190,12 +190,12 @@ export class Hero {
   hit(dmg = 1) {
     const g = this.game; if (this.safe > 0 || this.bubbleT > 0 || this.out || !g.playing || !this.human) return false;
     this.hp -= dmg; g.hurts++; this.safe = 1.7; this.hurtT = 1; g.combo = 0; g.shake(.6); g.audio.play('hurt'); g.ui.hurt(this.id); g.rumble(this, 1, .8, 260); g.fx.burst(this.id === 'yuki' ? 'feather' : 'spark', this.pos, { count: 16, speed: 8 });
-    if (this.hp <= 0) this.fall(); else g.line('hurt', this.id); return true;
+    if (this.hp <= 0) this.fall(); else { g.line('hurt', this.id); if (this.hp === 1) g.talk.pup('save', { hero: this.id, wait: .9 }); } return true;
   }
   fall() {
     const g = this.game; this.hp = 0; this.lives--; if (this.sp) { g.beam.set(false, this.pos, UP, 0, 0); g.fireball.set(false, this.pos, 0, 0); this.sp = null; this.st.special = -1; } if (this.kick) { this.kick = null; this.takeRiderHome(); }
     this.st.bubble = true; this.st.firing = false; this.shield.set(true, this.id === 'yuki' ? .9 : .55); g.audio.play('bubble');
-    if (this.lives === 1) g.line('help', this.id, 'Help me!'); if (this.lives > 0) { this.bubbleT = 2.4; g.audio.duck(.5, 1); } else { this.lives = 0; this.out = true; this.outT = 0; this.trail.setActive(false); g.heroOut(this); }
+    g.talk.sound('whimper', this.id, .5); if (this.lives === 1) g.line('help', this.id, 'Help me!'); if (this.lives > 0) { this.bubbleT = 2.4; g.audio.duck(.5, 1); } else { this.lives = 0; this.out = true; this.outT = 0; this.trail.setActive(false); g.heroOut(this); }
   }
   // Out of lives in two-player mode: float along in a bubble and borrow a life from the partner if they can spare one.
   stayOut(dt) { this.outT += dt; const p = this.game.partner(this); if (this.outT > 3 && p.human && p.lives > 1 && !p.out) { p.lives--; this.revive(1); } }
