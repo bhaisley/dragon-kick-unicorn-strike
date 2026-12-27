@@ -131,7 +131,7 @@ async function boot() {
   };
   world.setMission('day', 1); world.setTime(.45); await step(.76, () => game.warm(true));
   for (const two of [false, true]) { engine.setSplit(two); game.update(1 / 60); const hide = showAll(engine.scene); await step(two ? .81 : .78, () => order(two ? .81 : .78, two ? .84 : .81)); hide(); }
-  await step(.84, async () => { const all = Promise.all(open); let done = false; all.then(() => { done = true; }); while (!done) { ui.loading(at = .84 + .1 * built / (jobs.length || 1), ''); await Promise.race([all, new Promise(go => setTimeout(go, 200))]); } });
+  await step(.84, async () => { const all = Promise.all([...open, ui.rehearse().catch(e => console.warn(e))]); let done = false; all.then(() => { done = true; }); while (!done) { ui.loading(at = .84 + .1 * built / (jobs.length || 1), ''); await Promise.race([all, new Promise(go => setTimeout(go, 200))]); } });
   for (const two of [true, false]) { engine.setSplit(two); game.update(1 / 60); const hide = showAll(engine.scene); await step(two ? .94 : .96, () => engine.draw()); hide(); }
   game.warm(false); await step(.98, () => { game.update(1 / 60); engine.render(1 / 60, 16); });
   for (let i = 0; i < 2; i++) await nextFrame(); ui.loading(1, ''); addEventListener('pointerdown', () => { audio.unlock(); hello(); }); addEventListener('keydown', () => audio.unlock());

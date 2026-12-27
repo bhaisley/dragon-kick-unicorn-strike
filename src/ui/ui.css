@@ -284,6 +284,7 @@
 .hud { position: absolute; inset: 0; visibility: hidden; }
 .dk[data-screen=none] .hud, .dk[data-screen=pause] .hud { visibility: visible; }
 .dk[data-screen=pause] .hud * { animation-play-state: paused !important; }
+.rehearsal .hud { visibility: visible; opacity: .01; z-index: 5; } .rehearsal .shout { --time: .17s; }      /* shown once behind the loading screen, see rehearse() */
 .dk[data-mode=coop] { --view: 50vw; }
 .view { position: absolute; inset: 0; overflow: hidden; }
 .dk[data-mode=coop] .view[data-hero=yuki] { right: 50%; } .dk[data-mode=coop] .view[data-hero=preston] { left: 50%; }
@@ -372,6 +373,7 @@
 /* ---------------------------------------------------------------- announcements */
 .lane { position: absolute; left: 0; right: 0; top: 25%; display: grid; place-items: center; }
 .hud > .lane { --view: 100vw; }
+.view:is([data-state=bubble], [data-state=out]) .lane { top: 40%; }      /* below the sign of a resting hero */
 .shout { --time: 1.8s; --size: 72; --pictures: 1.6; position: relative; display: grid; place-items: center; font-size: min(calc(var(--size) * var(--u)), calc(var(--view) * .86 / (var(--len) * .8 + var(--pictures)))); animation: linger var(--time) linear both; }
 @keyframes linger { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
 .words { position: relative; display: flex; align-items: center; gap: .22em; rotate: -3deg; animation: words var(--time) both; }
@@ -439,7 +441,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dk *, .dk *::before { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; }
-  .dk .shout { animation: linger 2s !important; }
+  .dk .shout { animation: linger 2s !important; } .dk .shout :is(.words, .band, .cut-in) { animation: none !important; }
   .confetti { display: none; }
 }
 

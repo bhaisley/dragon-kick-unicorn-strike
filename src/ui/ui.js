@@ -863,6 +863,27 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
     };
   }
 
+  function hurt(hero) { views[hero]?.edge.animate([{ opacity: 1 }, { opacity: .75, offset: .3 }, { opacity: 0 }], { duration: 650, easing: 'ease-out' }); }
+  // Chrome draws the page with graphics programs of its own and builds each one when something first needs it. In a fight that stops the picture,
+  // so everything a flight can show is shown once behind the loading screen: on top of it, but far too faint to see.
+  async function rehearse() {
+    const frames = n => new Promise(done => { const from = performance.now(), next = () => n-- > 0 || performance.now() - from < 190 ? requestAnimationFrame(next) : done(); next(); setTimeout(done, 600); });
+    const hero = (x, more) => ({ hp: 1, maxHp: 5, lives: 3, special: 1, pup: 1, human: true, device: 'keys-left', screen: { x, y: .5, visible: true }, ...more });
+    const hud = more => { const d = { yuki: hero(.3), preston: hero(.7, { hp: 3, special: .5, pup: .5, device: 'xbox', bubble: true }), score: 90210, stars: 7, combo: 3, progress: .4, mission: 'night', boss: null, ...more }; for (const id of HEROES) views[id].update(d[id]); shared.update(d); };
+    const boss = { boss: { name: CONFIG.bosses.yeti, hp: .6 } }; ui.classList.add('rehearsal');
+    const scenes = [
+      ['coop', () => { hud(); for (const id of HEROES) { views[id].hint('blast'); announce('Checkpoint!', { who: id }); } radio('octopus_king', 'Ha ha ha!'); }],
+      ['coop', () => { hud(boss); for (const id of HEROES) views[id].hint('special'); announce('DODGE!', { kind: 'warn' }); radio('yuki', 'Hi-ya!', { yell: true }); HEROES.forEach(hurt); }],
+      ['coop', () => { hud(boss); announce(CONFIG.bosses.yeti + '!', { kind: 'boss' }); }],
+      ['coop', () => { hud(boss); announce('Blaster Corn!', { kind: 'special', who: 'yuki' }); announce('Dragon Fireball!', { kind: 'special', who: 'preston' }); }],
+      ['coop', () => { hud(boss); announce(CONFIG.title, { kind: 'special' }); }],
+      ['solo', () => { hud(); announce('Night flight', { kind: 'level' }); radio('corgi_red', 'Woof!'); }],
+      ['solo', () => { hud(boss); announce('DODGE!', { kind: 'warn' }); hurt('yuki'); }],
+    ];
+    try { for (const [how, show] of scenes) { layout(how); show(); await frames(8); } }
+    finally { const fresh = { hp: 5, special: 0, pup: 0, device: 'keys-left', bubble: false }; hud({ yuki: hero(.3, fresh), preston: hero(.7, fresh), score: 0, stars: 0, combo: 0, progress: 0 }); layout('solo', 'yuki'); ui.classList.remove('rehearsal'); }
+  }
+
   // ---- what the game calls
   const FIRST_PAGE = { loading: 'loading', title: 'home', pause: 'paused', results: 'results', gameover: 'gameover' };
   return {
@@ -877,10 +898,10 @@ export function createUI(root, cb = {}, { full: canFull = false } = {}) {
     loading(p, text) { getPage('loading').set(p, text); },
     hop(hero) { pages.coop?.hop(hero); },
     title(who) { for (const hero of HEROES) Object.assign(players[hero], who?.[hero]); pages.coop?.set(); },
-    layout, announce, radio, full, note, nav, back, press: () => press(),
+    layout, announce, radio, rehearse, full, note, nav, back, press: () => press(),
     hud(d) { for (const hero of HEROES) if (d[hero] && !views[hero].el.hidden) views[hero].update(d[hero]); shared.update(d); },
     hint(hero, action) { views[hero]?.hint(action || null); },
-    hurt(hero) { views[hero]?.edge.animate([{ opacity: 1 }, { opacity: .75, offset: .3 }, { opacity: 0 }], { duration: 650, easing: 'ease-out' }); },
+    hurt,
     results(d) { getPage('results').set(d); },
     gameover(d) { getPage('gameover').set(d); },
     touch(callback) { touch = createTouch(callback); touch.dress(); },
@@ -894,6 +915,6 @@ function loadStyles(ui) {
   ui.style.visibility = 'hidden';                      // no flash of unstyled text
   return new Promise(done => {
     const show = () => { ui.style.visibility = ''; done(); };
-    document.head.append(h('link', { rel: 'stylesheet', href: packed ?? new URL('./ui.css?v=39fa6bd2', import.meta.url).href, onload: show, onerror: show })); setTimeout(show, 10000);
+    document.head.append(h('link', { rel: 'stylesheet', href: packed ?? new URL('./ui.css?v=3943860e', import.meta.url).href, onload: show, onerror: show })); setTimeout(show, 10000);
   });
 }
