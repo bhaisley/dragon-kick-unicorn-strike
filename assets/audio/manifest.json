@@ -157,11 +157,11 @@
    "words": "Wheeee!"
   },
   "king_attack": {
-   "file": "voice/king_attack.mp3?v=dff178a9",
+   "file": "voice/king_attack.mp3?v=a38c81c4",
    "words": "You'll never catch me!"
   },
   "king_lost": {
-   "file": "voice/king_lost.mp3?v=99c7ee1c",
+   "file": "voice/king_lost.mp3?v=e642fb21",
    "words": "Nooo! My beautiful robot!"
   },
   "pick_taco": {
@@ -197,6 +197,128 @@
    "words": "We won! Treats for everybody!"
   },
   "yap_shuki": "voice/yap_shuki.mp3?v=54f0dbe7",
-  "yap_taco": "voice/yap_taco.mp3?v=49923c6c"
+  "yap_taco": "voice/yap_taco.mp3?v=49923c6c",
+  "king_attack2": {
+   "file": "voice/king_attack2.mp3?v=235491c5",
+   "words": "Go away!"
+  },
+  "king_bedtime": {
+   "file": "voice/king_bedtime.mp3?v=5eae8139",
+   "words": "You again? It's bedtime!"
+  },
+  "king_broke": {
+   "file": "voice/king_broke.mp3?v=10ad03ce",
+   "words": "Hey! Who broke my robots?"
+  },
+  "king_freezer": {
+   "file": "voice/king_freezer.mp3?v=a1ca4234",
+   "words": "Welcome to my freezer!"
+  },
+  "king_laugh": "voice/king_laugh.mp3?v=ebbb3c5d",
+  "king_lost2": {
+   "file": "voice/king_lost2.mp3?v=e4369c5d",
+   "words": "Nooo! My beautiful robot!"
+  },
+  "king_mad": {
+   "file": "voice/king_mad.mp3?v=7b798604",
+   "words": "Now I'm really angry!"
+  },
+  "king_planet": {
+   "file": "voice/king_planet.mp3?v=87ac3c16",
+   "words": "How did you find my planet?"
+  },
+  "king_ready_mech": {
+   "file": "voice/king_ready_mech.mp3?v=aa53ff7f",
+   "words": "You are too little to beat my robot!"
+  },
+  "king_ready_mothership": {
+   "file": "voice/king_ready_mothership.mp3?v=3fec2414",
+   "words": "This is my home! Go away!"
+  },
+  "king_ready_penguin": {
+   "file": "voice/king_ready_penguin.mp3?v=b1387f7a",
+   "words": "Slide, penguin, slide!"
+  },
+  "king_ready_shark": {
+   "file": "voice/king_ready_shark.mp3?v=15304f49",
+   "words": "Bite them, my shark!"
+  },
+  "king_ready_yeti": {
+   "file": "voice/king_ready_yeti.mp3?v=82076665",
+   "words": "My yeti will freeze your noses!"
+  },
+  "penguin_attack": {
+   "file": "voice/penguin_attack.mp3?v=45962483",
+   "words": "Snowball time!"
+  },
+  "penguin_hurt": {
+   "file": "voice/penguin_hurt.mp3?v=d6de1a46",
+   "words": "I slipped!"
+  },
+  "penguin_intro": {
+   "file": "voice/penguin_intro.mp3?v=4dcd103a",
+   "words": "Get off my ice!"
+  },
+  "shark_attack": {
+   "file": "voice/shark_attack.mp3?v=2e9b119a",
+   "words": "Chomp, chomp!"
+  },
+  "shark_hurt": {
+   "file": "voice/shark_hurt.mp3?v=bfd1245e",
+   "words": "My teeth!"
+  },
+  "shark_intro": {
+   "file": "voice/shark_intro.mp3?v=3091e7d7",
+   "words": "Fresh puppies!"
+  },
+  "yeti_attack": {
+   "file": "voice/yeti_attack.mp3?v=1b346ebe",
+   "words": "Yeti smash!"
+  },
+  "yeti_defeat": {
+   "file": "voice/yeti_defeat.mp3?v=9cc1ac77",
+   "words": "Yeti sleepy now."
+  },
+  "yeti_roar": "voice/yeti_roar.mp3?v=643b3d66",
+  "growl_shuki": "voice/growl_shuki.mp3?v=e41be8ed",
+  "growl_taco": "voice/growl_taco.mp3?v=21a10717",
+  "howl_shuki": "voice/howl_shuki.mp3?v=d7916de7",
+  "howl_taco": "voice/howl_taco.mp3?v=31bceb1e",
+  "king_crabs": {
+   "file": "voice/king_crabs.mp3?v=4a51bb9a",
+   "words": "My crabs will pinch you!"
+  },
+  "king_enough": {
+   "file": "voice/king_enough.mp3?v=3253fd16",
+   "words": "Enough!"
+  },
+  "king_fixed": {
+   "file": "voice/king_fixed.mp3?v=88e0551b",
+   "words": "I fixed my robots! Ha ha ha!"
+  },
+  "king_house": {
+   "file": "voice/king_house.mp3?v=47c1e5db",
+   "words": "Now you have made me fly my HOUSE!"
+  },
+  "king_lollies": {
+   "file": "voice/king_lollies.mp3?v=a919879b",
+   "words": "You will be ice lollies!"
+  },
+  "king_penguin": {
+   "file": "voice/king_penguin.mp3?v=e5cc95bf",
+   "words": "Penguin! They are on your ice!"
+  },
+  "king_robots": {
+   "file": "voice/king_robots.mp3?v=a7c6ac1c",
+   "words": "Send ALL the robots!"
+  },
+  "king_shark": {
+   "file": "voice/king_shark.mp3?v=48736d40",
+   "words": "Dinner time, my shark!"
+  },
+  "whimper_shuki": "voice/whimper_shuki.mp3?v=0b53176b",
+  "whimper_taco": "voice/whimper_taco.mp3?v=b2206947",
+  "yap_shuki2": "voice/yap_shuki2.mp3?v=f3b4de26",
+  "yap_taco2": "voice/yap_taco2.mp3?v=f379c128"
  }
 }

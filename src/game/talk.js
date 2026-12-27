@@ -25,8 +25,8 @@ export class Talk {
     if (!hero && (text ? !this.takes(`${key}_${who}`).length && this.takes(`${key}_${other}`).length : !LINES[who][key])) who = other; text ??= LINES[who][key]; const id = `${key}_${who}`;
     if (text && (force ? !this.queue.some(q => q.id === id) : this.rested(id, key))) this.add({ id, names: [id], face: FACE[who], text, force, pup: true, quiet: SHOUT[key], bark: who === 'shuki' ? 0 : 1, keep: force ? 7 : 1.6 }, wait);
   }
-  // A growl, whimper or howl of a puppy
-  sound(name, hero = null, wait = 0) { const id = `${name}_${PUP_OF[hero] ?? (this.turn++ % 2 ? 'shuki' : 'taco')}`; if (this.rested(id, name)) this.add({ id, names: [id] }, wait); }
+  // A growl, whimper or howl of a puppy. keep: how long it may wait for the others to finish
+  sound(name, hero = null, wait = 0, keep = 1.6) { const id = `${name}_${PUP_OF[hero] ?? (this.turn++ % 2 ? 'shuki' : 'taco')}`; if (this.rested(id, name)) this.add({ id, names: [id], keep }, wait); }
   // A line of the king with his picture. keys: the recordings that fit, best first
   king(keys, text, wait = 0) { this.add({ id: 'king', names: [...[keys].flat(), 'laugh'].map(k => 'king_' + k), face: 'octopus_king', text, force: true, keep: 3 }, wait); }
   // Cries in the middle of a fight, only from recordings: the boss and the king take turns

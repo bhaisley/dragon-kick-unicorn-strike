@@ -23,7 +23,7 @@ function* dayTwo(g) {
   g.foes.group('crab', 4, 'ring', { y: .5, z: -30, gap: 4 }); yield 3; g.foes.group('bird', 6, 'sweep', { y: 2, lag: .35, side: 1 }); g.foes.group('bird', 6, 'sweep', { y: -2, lag: .35, side: -1, delay: 1.5 }); yield 'clear'; g.starTrail(10, 2, 0, 'wave'); yield 4;
   say(g, 'Two mechs!', 'warn'); g.foes.spawn('mech', 'mech', { x: -7, y: .5, z: -32, i: 0, stay: 40 }); g.foes.spawn('mech', 'mech', { x: 7, y: -.5, z: -28, i: 1, delay: 1.2, stay: 40 }); yield 'clear'; yield 'clear'; g.pick('heart', -3, 1); g.pick('heart', 3, 1); yield 4;
 }
-function* dayBoss(g) { yield 1; king(g, 'enough', 'Enough! Now I come myself!'); g.pick('gem', 0, 0); yield 3; g.startBoss('mech', 1050); yield* helpers(g, 'drone'); g.foes.clear(); yield 2.5; }
+function* dayBoss(g) { yield 1; king(g, 'enough', 'Enough!'); g.pick('gem', 0, 0); yield 3; g.startBoss('mech', 1050); yield* helpers(g, 'drone'); g.foes.clear(); yield 2.5; }
 
 function* nightOne(g) {
   yield* takeoff(g, 'Night Adventure');
@@ -39,7 +39,7 @@ function* nightTwo(g) {
   g.foes.group('drone', 9, 'ring', { y: .5, z: -32, gap: 3.8 }); yield 3; g.foes.group('crab', 3, 'line', { y: 2, z: -36, gap: 8 }); yield 'clear'; g.pick('heart', 0, -1);
   say(g, 'Mech squad!', 'warn'); for (let i = 0; i < 3; i++) g.foes.spawn('mech', 'mech', { x: (i - 1) * 9, y: i % 2 ? 1.5 : -.5, z: -34 + i * 2, i, delay: i * 1.1, stay: 44, tough: .85 }); yield 'clear'; yield 'clear'; yield 'clear'; g.pick('heart', 0, 1); g.pick('heart', 4, 1); yield 4;
 }
-function* nightBoss(g) { yield 1; king(g, 'fixed', 'I fixed my robot. Ha ha ha!'); g.pick('gem', -3, 0); g.pick('gem', 3, 0); yield 3; g.startBoss('mech', 1400, { rage: .75 }); yield* helpers(g, 'spinner'); g.foes.clear(); yield 2.5; }
+function* nightBoss(g) { yield 1; king(g, 'fixed', 'I fixed my robots! Ha ha ha!'); g.pick('gem', -3, 0); g.pick('gem', 3, 0); yield 3; g.startBoss('mech', 1400, { rage: .75 }); yield* helpers(g, 'spinner'); g.foes.clear(); yield 2.5; }
 
 // --- Ice Adventure -------------------------------------------------------------------------------------------------
 function* iceOne(g) {

@@ -4,6 +4,7 @@
 import * as THREE from '../../vendor/three.js';
 import { G } from '../lib/materials.js';
 import { clamp, damp } from '../lib/util.js';
+import { createBossModel } from './bossmodel.js';
 import { createEnemy, glass, noise, thruster, warning } from './robots.js';
 
 const { texture, uniform, uv, vec3, mix, float, dot, pow, saturate, sin, smoothstep, normalView, positionViewDirection } = THREE.TSL;
@@ -29,6 +30,11 @@ export function addRobot(type, gltf) {
   const K = KINDS[type]; if (!K || !gltf || ready[type]) return; let mat;
   gltf.scene.traverse(o => { if (o.isMesh && !/glass/.test(o.name)) o.material = mat ??= paint(o.material); }); ready[type] = { gltf, clips: Object.fromEntries(gltf.animations.map(c => [c.name, c])) };
 }
+
+// The big ones. The king sits in the files that have a seat for him, and comes down with the parachute at the end.
+const bosses = {}; let king = null;
+export function addBoss(kind, gltf) { if (kind === 'king') king = gltf; else bosses[kind] = gltf; }
+export const bossModel = kind => bosses[kind] ? createBossModel(kind, bosses[kind], king) : null;      // null: there is no file, the one from code stands in
 
 export function createRobot(type) {
   const K = KINDS[type]; if (!K) return createEnemy(type); const R = ready[type]; if (!R) return createEnemy(K.stand);

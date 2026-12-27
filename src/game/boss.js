@@ -7,6 +7,7 @@ import { createPenguin } from '../enemies/penguin.js';
 import { createYeti } from '../enemies/yeti.js';
 import { createShark } from '../enemies/shark.js';
 import { createMothership } from '../enemies/mothership.js';
+import { bossModel } from '../enemies/models.js';
 import { sleeper } from '../lib/sleeper.js';
 
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V();
@@ -41,7 +42,7 @@ const TIMES = { intro: 4.6, idle: 1.3, aim: 1, fire: 2.6, missiles: 2.2, punch: 
 
 export class Boss {
   constructor(game, kind) {
-    this.game = game; this.kind = kind; const K = this.K = KINDS[kind]; this.m = K.make(); this.scale = K.scale; this.rageAt = .5; this.m.group.scale.setScalar(this.scale); sleeper(this.m.group).visible = false; game.rig.add(this.m.group);
+    this.game = game; this.kind = kind; const K = this.K = KINDS[kind]; this.m = bossModel(kind) ?? K.make(); this.scale = K.scale; this.rageAt = .5; this.m.group.scale.setScalar(this.scale); sleeper(this.m.group).visible = false; game.rig.add(this.m.group);
     this.name = CONFIG.bosses[kind]; this.pos = new V(); this.target = new V(); this.laserFrom = new V(); this.laserTo = new V(); this.on = false; this.vel = new V();
     this.s = { time: 0, action: 'idle', k: 0, target: this.target, hurt: 0, hp: 1, broken: {}, night: 0, path: (u, o) => { this.body(this.travel - u * (K.length ?? 58) * this.scale, o); o.z -= u * 14; return o; } };
     this.parts = this.m.parts.map(p => ({ ...p, r: p.radius * this.scale, pos: new V(), vel: this.vel, dead: false, boss: this, damage: (n, by, how) => this.damage(this.parts.find(q => q.name === p.name), n, by, how), trip: by => this.trip(by), get kickPos() { return this.pos; } }));
@@ -103,7 +104,7 @@ export class Boss {
     if (!p.weak && !p.dead && (this.partHp[p.name] -= n) <= 0) { p.dead = true; s.broken[p.name] = true; g.fx.explode(p.pos, 6, 'boss'); g.audio.play('explodeBig'); g.shake(.8); g.slow(.35, .5); g.ui.announce('SMASH!', { kind: 'good' }); if (s.action !== 'stagger') this.act('stagger'); g.talk.cry(this.kind, 'hurt', .3); }
     if (this.hp <= 0) this.defeat(); else if (!this.angry && this.hp < this.max * this.rageAt) this.rage();
   }
-  rage() { const g = this.game; this.angry = true; this.turn = 0; g.audio.play('bossRoar', { pitch: .85 }); g.shake(.8); g.slow(.35, .6); g.ui.announce('Now he is angry!', { kind: 'warn' }); g.talk.king(['mad_' + this.kind, 'mad', 'hurt'], this.K.mad, .5); if (this.s.action !== 'stagger') this.act('idle'); }
+  rage() { const g = this.game; this.angry = true; this.turn = 0; g.audio.play('bossRoar', { pitch: .85 }); g.shake(.8); g.slow(.35, .6); g.ui.announce('Now he is angry!', { kind: 'warn' }); g.talk.king(['mad_' + this.kind, 'mad', 'hurt'], this.K.mad, .5); g.talk.sound('growl', null, 2, 4); if (this.s.action !== 'stagger') this.act('idle'); }
   trip(by) { const g = this.game; if (this.dead || this.s.action === 'intro') return; this.hp -= 10; g.bossScore(10, by); if (this.s.action !== 'stagger' && !(this.tripT > g.time)) { this.tripT = g.time + 12; this.act('stagger'); g.audio.play('bossRoar', { pitch: 1.2 }); g.talk.cry(this.kind, 'hurt', .3); } if (this.hp <= 0) this.defeat(); }
   defeat() { const g = this.game; this.hp = 0; this.dead = true; this.parts.forEach(p => p.dead = true); g.slow(.22, 1.4); this.act('defeat'); g.talk.queue.length = 0; g.talk.cry(this.kind, 'defeat', .3); this.boom = 0; this.bang = this.fuse = false; g.bossDown(this); }
   // Small blasts, then the big one while the machine is still in the picture. After it the pilot hangs alone under his parachute.

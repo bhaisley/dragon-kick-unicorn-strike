@@ -31,7 +31,7 @@ const smallDevice = () => (navigator.deviceMemory || 8) <= 4 || (navigator.maxTo
 // The single-file build embeds its assets in __ASSETS.
 const asset = p => globalThis.__ASSETS ? globalThis.__ASSETS[p] : new URL('../../' + p, import.meta.url).href;
 
-export function createAudio({ context = null, manifest = 'assets/audio/manifest.json?v=a05de34a', workers } = {}) {
+export function createAudio({ context = null, manifest = 'assets/audio/manifest.json?v=ff57d54e', workers } = {}) {
   let ctx = null, out = null, muted = false, unlocked = false, key = 0, wanted = null, current = null, previous = null, spoken = 0, keep = 0, bestVoice = null;
   const volume = { ...DEFAULTS }, voices = [], last = {}, info = {}, resumeAt = {}, fileTakes = {}, duckState = { depth: 0, until: 0 }, ladder = { n: 0, t: -9 };
 
@@ -134,7 +134,7 @@ export function createAudio({ context = null, manifest = 'assets/audio/manifest.
     return bestVoice ??= speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)).sort((a, b) => score(a) - score(b))[0] ?? null;
   }
 
-  const clips = {}, words = {}, said = {}, talking = {}, KID = /^(yuki|preston|both)$/;
+  const clips = {}, words = {}, said = {}, talking = {}, KID = /^(yuki|preston|both)$/, SOFT = { king: .78, yeti: .72 };      // the growly ones a little softer, for small ears
   const api = {
     onProgress: null,                      // called with 0..1 while sounds are being made
     get progress() { return studio.progress; },
@@ -215,7 +215,7 @@ export function createAudio({ context = null, manifest = 'assets/audio/manifest.
       if (now - (said[name] ?? -99) < (shout ? .5 : 4) || (shout && busy && now < busy.end)) return true;
       if (busy && !busy.v.over) release(busy.v, .06);
       if (!shout && KID.test(who)) for (const [id, t] of Object.entries(talking)) if (!KID.test(id) && !t.v.over) t.v.gain.gain.setTargetAtTime(t.v.gain.gain.value * .35, now, .05);    // the kids are always the clearest
-      said[name] = now; talking[who] = { end: now + b.duration, v: voice(b, { gain: vol * 1.1 * volume.voice, rate: 1 + (Math.random() - .5) * .05, verb: .06, name: 'clip', pri: 9, bus: out.master }) };
+      said[name] = now; talking[who] = { end: now + b.duration, v: voice(b, { gain: vol * 1.1 * volume.voice * (SOFT[who] ?? 1), rate: 1 + (Math.random() - .5) * .05, verb: .06, name: 'clip', pri: 9, bus: out.master }) };
       dip((shout ? .15 : .38) + (current?.sung ? .15 : 0), b.duration); if (!shout && performance.now() > keep) { try { globalThis.speechSynthesis?.cancel(); } catch { } spoken = performance.now(); } return true;    // a karate shout never cuts a spoken line short
     },
 

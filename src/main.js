@@ -14,7 +14,7 @@ import { createYuki } from './heroes/yuki.js';
 import { createPreston } from './heroes/preston.js';
 import { FILL, brighten, createSculpt, dress, dressMount, dressPup, loadModel } from './heroes/sculpt.js';
 import { createCorgi } from './heroes/corgi.js';
-import { addRobot, ROBOTS } from './enemies/models.js';
+import { addBoss, addRobot, ROBOTS } from './enemies/models.js';
 import { Game } from './game/game.js';
 import { MISSIONS } from './game/level.js';
 import { COMIC } from './game/hero.js';
@@ -24,7 +24,7 @@ const $ = s => document.querySelector(s), Q = new URLSearchParams(location.searc
 const settings = { quality: 'auto', autoYuki: true, autoPreston: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
 const nextFrame = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 60); });
 // Finished 3D models of the riders, with the colours they were painted in. Without the file the rider built in code flies.
-const SCULPTS = { preston: ['assets/models/preston.glb?v=42ce30d6', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], yuki: ['assets/models/yuki.glb?v=bc322229', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], pupBlue: ['assets/models/shuki.glb?v=584562f5'], pupRed: ['assets/models/taco.glb?v=916e6121'], unicorn: ['assets/models/unicorn.glb?v=9b52a11b', { hide: 'white', own: { mount: '#d9d9e4' }, side: -1, rider: [0, .14, -.04], pup: [0, -.14, .34], pupSize: .74 }], dragon: ['assets/models/dragon.glb?v=3d396da6', { hide: 'red', own: { mount: '#b8130d' }, side: 1, rider: [0, .1, .22], pup: [0, -.36, .12], pupSize: .74 }], watcher: ['assets/models/watcher.glb?v=69a0c0a9'], saucer: ['assets/models/saucer.glb?v=5a71c1fe'], mech: ['assets/models/mech.glb?v=f4d5b733'] };
+const SCULPTS = { preston: ['assets/models/preston.glb?v=42ce30d6', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], yuki: ['assets/models/yuki.glb?v=bc322229', { hair: '#3a261d', skin: '#edb08c', outfit: '#d9d9e0' }], pupBlue: ['assets/models/shuki.glb?v=584562f5'], pupRed: ['assets/models/taco.glb?v=916e6121'], unicorn: ['assets/models/unicorn.glb?v=9b52a11b', { hide: 'white', own: { mount: '#d9d9e4' }, side: -1, rider: [0, .14, -.04], pup: [0, -.14, .34], pupSize: .74 }], dragon: ['assets/models/dragon.glb?v=3d396da6', { hide: 'red', own: { mount: '#b8130d' }, side: 1, rider: [0, .1, .22], pup: [0, -.36, .12], pupSize: .74 }], watcher: ['assets/models/watcher.glb?v=69a0c0a9'], saucer: ['assets/models/saucer.glb?v=5a71c1fe'], mech: ['assets/models/mech.glb?v=f4d5b733'], boss_king: ['assets/models/boss_king.glb?v=896f112d'], boss_penguin: ['assets/models/boss_penguin.glb?v=4894a3c4'], boss_shark: ['assets/models/boss_shark.glb?v=565e4fe7'], boss_mothership: ['assets/models/boss_mothership.glb?v=acb20abe'], boss_mech: ['assets/models/boss_mech.glb?v=5025e1b7'] };
 const errors = window.ERRORS = [];
 addEventListener('error', e => errors.push(String(e.message))); addEventListener('unhandledrejection', e => errors.push(String(e.reason?.stack ?? e.reason)));
 
@@ -106,7 +106,7 @@ async function boot() {
   models.yuki = await step(.24, () => createYuki()); models.preston = await step(.36, () => createPreston());
   for (const [k, p] of [['pupBlue', CONFIG.pups.blue], ['pupRed', CONFIG.pups.red]]) models[k] = await step(.46, () => createCorgi({ collar: p.collar, blaze: p.blaze }));
   const follow = setInterval(() => { const m = megabytes(); if (m && m[0] <= m[1]) ui.loading(at = .46 + .08 * m[0] / m[1], `Loading ${(m[0] / 1e6).toFixed(0)} of ${(m[1] / 1e6).toFixed(0)} MB`); }, 250);
-  for (const id in SCULPTS) { const g = Q.has('plain') ? null : await arriving[id]; if (g) ROBOTS.includes(id) ? addRobot(id, g) : id === 'unicorn' ? dressMount(models.yuki, g, SCULPTS[id][1]) : id === 'dragon' ? dressMount(models.preston, g, SCULPTS[id][1]) : id.startsWith('pup') ? dressPup(models[id], g) : dress(models[id], createSculpt(g, SCULPTS[id][1])); }
+  for (const id in SCULPTS) { const g = Q.has('plain') ? null : await arriving[id]; if (g) id.startsWith('boss_') ? addBoss(id.slice(5), g) : ROBOTS.includes(id) ? addRobot(id, g) : id === 'unicorn' ? dressMount(models.yuki, g, SCULPTS[id][1]) : id === 'dragon' ? dressMount(models.preston, g, SCULPTS[id][1]) : id.startsWith('pup') ? dressPup(models[id], g) : dress(models[id], createSculpt(g, SCULPTS[id][1])); }
   clearInterval(follow); for (const m of Object.values(models)) brighten(m.group);
   const world = await step(.54, () => createWorld({ engine, rail })); await step(.7, () => texturesReady());
   // The lower picture settings use fewer particles, simpler explosions and thinner clouds
